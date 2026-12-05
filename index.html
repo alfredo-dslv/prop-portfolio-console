@@ -1,0 +1,3389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="dashboard">
+  <meta name="design-style" content="aurora">
+  <title>Prop Portfolio Console</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* Page and surfaces: deep oceanic slate steps */
+      --background: #0c1214;
+      --surface-container-low: #111a1e;
+      --surface-container: #152024;
+      --surface-container-high: #1c2a30;
+
+      /* Text */
+      --on-surface: #edf3f5;
+      --on-surface-variant: #94a8b0;
+
+      /* Borders */
+      --outline: #38515c;
+      --outline-variant: #213138;
+
+      /* Accents */
+      --primary: #63c7d6;
+      --on-primary: #081214;
+      --primary-container: #163840;
+      --on-primary-container: #c7f0f7;
+      --secondary: #5d7882;
+      --tertiary: #87d69b;
+      --error: #f27474;
+      --on-error: #1a0606;
+
+      /* Data series */
+      --data-1: #63c7d6;
+      --data-2: #87d69b;
+      --data-3: #e8b954;
+      --data-4: #f08c70;
+      --data-context: #415861;
+
+      /* Fonts */
+      --font-headline: 'Instrument Sans', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      /* Style effects */
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #162226 0%, #111a1e 100%);
+      --heading-tracking: -0.025em;
+      --label-tracking: 0.06em;
+      --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+      --sage-border: color-mix(in srgb, var(--tertiary) 35%, transparent);
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+      --cyan-border: color-mix(in srgb, var(--primary) 38%, transparent);
+      --amber-tint: color-mix(in srgb, var(--data-3) 14%, transparent);
+      --amber-border: color-mix(in srgb, var(--data-3) 38%, transparent);
+      --error-tint: color-mix(in srgb, var(--error) 14%, transparent);
+      --error-border: color-mix(in srgb, var(--error) 38%, transparent);
+      --track-fill-locked: linear-gradient(90deg, color-mix(in srgb, var(--tertiary) 28%, transparent), color-mix(in srgb, var(--tertiary) 55%, transparent));
+      --track-fill-chased: linear-gradient(90deg, color-mix(in srgb, var(--primary) 24%, transparent), color-mix(in srgb, var(--primary) 52%, transparent));
+      --track-fill-warn: linear-gradient(90deg, color-mix(in srgb, var(--data-3) 26%, transparent), color-mix(in srgb, var(--data-3) 52%, transparent));
+
+      /* Shared semantic & focus tokens */
+      --positive: var(--tertiary);
+      --warning: var(--data-3);
+      --focus: var(--primary);
+
+      /* Type scale: Dashboard / Focused Tool */
+      --display-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+      --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1320px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Typography roles */
+    .title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--display-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.1;
+      color: var(--on-surface);
+      margin: 0;
+    }
+
+    .section-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--headline-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.16;
+      color: var(--on-surface);
+      margin: 0;
+    }
+
+    .subhead {
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      color: var(--on-surface-variant);
+      margin: var(--space-xs) 0 0 0;
+      max-width: 68ch;
+    }
+
+    .data-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+
+    .mono-num {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Header layout */
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--space-md);
+      padding-bottom: var(--space-md);
+      border-bottom: var(--hairline);
+    }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: var(--space-sm);
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    /* Segmented toggle */
+    .segmented {
+      display: inline-flex;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-xs);
+      gap: var(--space-xs);
+    }
+
+    .seg-btn {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      padding: var(--space-sm) var(--space-md);
+      min-height: 44px;
+      border: none;
+      border-radius: calc(var(--rounded) - 2px);
+      background: transparent;
+      color: var(--on-surface-variant);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-in-out), color var(--dur-micro) var(--ease-in-out);
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover {
+      color: var(--on-surface);
+      background: var(--surface-container-high);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      box-shadow: inset 0 0 0 1px var(--cyan-border);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      border-radius: var(--rounded);
+      cursor: pointer;
+      border: var(--hairline-strong);
+      background: transparent;
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-container-high);
+      border-color: var(--primary);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--on-primary-container);
+      border-color: var(--on-primary-container);
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 0 var(--space-sm);
+      font-size: var(--label-size);
+    }
+
+    .btn-danger-armed {
+      background: var(--error-tint);
+      color: var(--error);
+      border-color: var(--error-border);
+    }
+
+    /* Mineral gradient panels */
+    .panel {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    .kpi-card {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .kpi-value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: clamp(1.5rem, 1.25rem + 0.8vw, 1.875rem);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.15;
+      color: var(--on-surface);
+    }
+
+    .kpi-delta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin-top: auto;
+      padding-top: var(--space-xs);
+    }
+
+    .kpi-delta.positive { color: var(--tertiary); }
+    .kpi-delta.cyan { color: var(--primary); }
+    .kpi-delta.warning { color: var(--warning); }
+    .kpi-delta.negative { color: var(--error); }
+
+    /* Status chips */
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: var(--rounded);
+      padding: 2px var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .chip-sage {
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border: 1px solid var(--sage-border);
+    }
+
+    .chip-cyan {
+      background: var(--cyan-tint);
+      color: var(--primary);
+      border: 1px solid var(--cyan-border);
+    }
+
+    .chip-amber {
+      background: var(--amber-tint);
+      color: var(--warning);
+      border: 1px solid var(--amber-border);
+    }
+
+    .chip-error {
+      background: var(--error-tint);
+      color: var(--error);
+      border: 1px solid var(--error-border);
+    }
+
+    .chip-muted {
+      background: var(--surface-container-high);
+      color: var(--on-surface-variant);
+      border: var(--hairline);
+    }
+
+    /* Recessed wells & inputs */
+    .well {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+
+    input[type="number"],
+    select {
+      font-family: var(--font-label);
+      font-size: var(--body-size);
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+      background: var(--background);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-sm);
+      transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    select {
+      padding-right: var(--space-xl);
+      cursor: pointer;
+    }
+
+    input[type="number"]:hover,
+    select:hover {
+      border-color: var(--primary);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: var(--surface-container-high);
+      border-radius: var(--rounded-full);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: var(--rounded-full);
+      background: var(--primary);
+      border: 2px solid var(--background);
+      cursor: pointer;
+      transition: transform var(--dur-micro) var(--ease-out);
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: var(--rounded-full);
+      background: var(--primary);
+      border: 2px solid var(--background);
+      cursor: pointer;
+    }
+
+    /* Account Status Table */
+    .table-scroll {
+      overflow-x: auto;
+      margin: 0 calc(var(--space-sm) * -1);
+      padding: 0 var(--space-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      min-width: 960px;
+    }
+
+    th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      padding: var(--space-sm) var(--space-sm) var(--space-md);
+      border-bottom: var(--hairline-strong);
+      white-space: nowrap;
+    }
+
+    th.num, td.num { text-align: right; }
+
+    td {
+      padding: var(--space-md) var(--space-sm);
+      border-bottom: var(--hairline);
+      vertical-align: middle;
+    }
+
+    tbody tr {
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+
+    tbody tr:hover {
+      background: color-mix(in srgb, var(--surface-container-high) 45%, transparent);
+    }
+
+    tbody tr.is-attack-today {
+      background: color-mix(in srgb, var(--primary) 7%, transparent);
+    }
+
+    .acct-id-cell {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .acct-name-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+
+    .acct-name {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+
+    .acct-sub {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .balance-control {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      min-width: 175px;
+    }
+
+    .balance-input-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+
+    .balance-input {
+      width: 112px;
+      min-height: 36px !important;
+      font-size: var(--body-size);
+      text-align: right;
+    }
+
+    .hwm-btn {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      background: transparent;
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: 2px var(--space-xs);
+      cursor: pointer;
+      min-height: 26px;
+    }
+
+    .hwm-btn:hover {
+      color: var(--primary);
+      border-color: var(--primary);
+    }
+
+    /* Active days progress bar (5 clickable segments) */
+    .days-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      min-width: 132px;
+    }
+
+    .days-bar {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .day-pip {
+      height: 24px;
+      border-radius: 4px;
+      border: var(--hairline-strong);
+      background: var(--background);
+      cursor: pointer;
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      color: var(--on-surface-variant);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+
+    .day-pip:hover {
+      border-color: var(--primary);
+      color: var(--on-surface);
+    }
+
+    .day-pip.filled {
+      background: var(--sage-tint);
+      border-color: var(--sage-border);
+      color: var(--tertiary);
+      font-weight: 600;
+    }
+
+    .days-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .action-stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      justify-content: flex-end;
+    }
+
+    /* Visual Progress Tracker ($52,100 Lock & $54,200 Payout) */
+    .milestone-list {
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .milestone-row {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      grid-template-columns: 165px minmax(0, 1fr) 210px;
+      gap: var(--space-md);
+      align-items: center;
+    }
+
+    .milestone-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .track-canvas {
+      position: relative;
+      padding: var(--space-md) 0 var(--space-sm);
+    }
+
+    .track-rail {
+      position: relative;
+      height: 14px;
+      border-radius: var(--rounded-full);
+      background: var(--surface-container-high);
+      border: var(--hairline);
+      overflow: visible;
+    }
+
+    .track-cushion-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: var(--rounded-full);
+      transition: left var(--dur-short) var(--ease-out), width var(--dur-short) var(--ease-out);
+    }
+
+    .track-fill-chased { background: var(--track-fill-chased); }
+    .track-fill-locked { background: var(--track-fill-locked); }
+    .track-fill-warn { background: var(--track-fill-warn); }
+
+    .marker-line {
+      position: absolute;
+      top: -6px;
+      bottom: -6px;
+      width: 2px;
+      transform: translateX(-50%);
+    }
+
+    .marker-loss { background: var(--error); }
+    .marker-start { background: var(--data-context); }
+    .marker-lock { background: var(--tertiary); }
+    .marker-payout { background: var(--data-3); }
+
+    .marker-bal {
+      position: absolute;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      border-radius: var(--rounded-full);
+      background: var(--on-surface);
+      border: 2px solid var(--primary);
+      transform: translate(-50%, -50%);
+      transition: left var(--dur-short) var(--ease-out);
+      z-index: 3;
+    }
+
+    .track-labels {
+      position: relative;
+      height: 18px;
+      margin-top: var(--space-xs);
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      color: var(--on-surface-variant);
+    }
+
+    .track-lbl {
+      position: absolute;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+
+    .milestone-readout {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      text-align: right;
+    }
+
+    /* Two-column operational grid: Matrix + Calculator */
+    .ops-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Rotation Matrix */
+    .matrix-scroll {
+      overflow-x: auto;
+    }
+
+    .matrix-table {
+      width: 100%;
+      min-width: 520px;
+      border-collapse: collapse;
+    }
+
+    .matrix-table th {
+      text-align: center;
+      padding: var(--space-xs) var(--space-xs) var(--space-sm);
+    }
+
+    .matrix-table th:first-child {
+      text-align: left;
+    }
+
+    .day-header-btn {
+      width: 100%;
+      min-height: 40px;
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--background);
+      color: var(--on-surface-variant);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+      cursor: pointer;
+      transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+
+    .day-header-btn:hover {
+      border-color: var(--primary);
+      color: var(--on-surface);
+    }
+
+    .day-header-btn.active-day {
+      background: var(--primary-container);
+      border-color: var(--cyan-border);
+      color: var(--on-primary-container);
+    }
+
+    .matrix-table td {
+      padding: var(--space-xs);
+      text-align: center;
+    }
+
+    .matrix-table td:first-child {
+      text-align: left;
+      padding-left: 0;
+    }
+
+    .matrix-cell-btn {
+      width: 100%;
+      min-height: 48px;
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--background);
+      color: var(--on-surface-variant);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+
+    .matrix-cell-btn:hover {
+      border-color: var(--primary);
+      color: var(--on-surface);
+    }
+
+    .matrix-cell-btn.mode-attack {
+      background: var(--cyan-tint);
+      border-color: var(--cyan-border);
+      color: var(--on-primary-container);
+      font-weight: 600;
+    }
+
+    .matrix-cell-btn.is-active-col {
+      box-shadow: inset 0 0 0 1px var(--outline);
+    }
+
+    .matrix-cell-btn.mode-attack.is-active-col {
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+
+    .matrix-sub {
+      font-size: 0.6875rem;
+      opacity: 0.85;
+    }
+
+    .rotation-summary {
+      margin-top: var(--space-md);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+      gap: var(--space-sm);
+    }
+
+    /* Trade Calculator */
+    .calc-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-md);
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .field-full {
+      grid-column: 1 / -1;
+    }
+
+    .slider-number-pair {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 104px;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+
+    .calc-outputs {
+      margin-top: var(--space-md);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+
+    .calc-hero-tile {
+      background: var(--background);
+      border: 1px solid var(--cyan-border);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .calc-sub-tile {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .calc-big {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: clamp(1.375rem, 1.15rem + 0.6vw, 1.75rem);
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+      line-height: 1.1;
+    }
+
+    .calc-targets {
+      margin-top: var(--space-sm);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-xs);
+    }
+
+    .target-pill {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm);
+      text-align: center;
+    }
+
+    /* Methodology & Ledger footer strip */
+    .ref-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+    }
+
+    .rule-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .rule-item {
+      display: grid;
+      grid-template-columns: 120px minmax(0, 1fr);
+      gap: var(--space-sm);
+      padding-bottom: var(--space-sm);
+      border-bottom: var(--hairline);
+      font-size: var(--body-size);
+    }
+
+    .rule-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .ledger-list {
+      display: grid;
+      gap: var(--space-xs);
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .ledger-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+    }
+
+    .inline-notice {
+      margin-top: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      font-size: var(--label-size);
+      font-family: var(--font-label);
+    }
+
+    .notice-cyan {
+      background: var(--cyan-tint);
+      border: 1px solid var(--cyan-border);
+      color: var(--on-primary-container);
+    }
+
+    .notice-amber {
+      background: var(--amber-tint);
+      border: 1px solid var(--amber-border);
+      color: var(--warning);
+    }
+
+    .notice-error {
+      background: var(--error-tint);
+      border: 1px solid var(--error-border);
+      color: var(--error);
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .swatch-loss { background: var(--error); }
+    .swatch-start { background: var(--data-context); }
+    .swatch-lock { background: var(--tertiary); }
+    .swatch-payout { background: var(--data-3); }
+
+    /* Responsive adjustments */
+    @media (max-width: 1024px) {
+      .ops-grid,
+      .ref-grid {
+        grid-template-columns: 1fr;
+      }
+      .milestone-row {
+        grid-template-columns: 1fr;
+        gap: var(--space-sm);
+      }
+      .milestone-readout {
+        align-items: flex-start;
+        text-align: left;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        grid-template-columns: 1fr;
+        padding: var(--space-md);
+        gap: var(--space-md);
+      }
+      .calc-form-grid,
+      .calc-outputs {
+        grid-template-columns: 1fr;
+      }
+      .rule-item {
+        grid-template-columns: 1fr;
+        gap: 2px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    /* additions */
+    .close-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+    .close-row label { display: flex; align-items: center; gap: 6px; }
+    .close-input { width: 92px; }
+    .payout-input { width: 56px; }
+    .text-input { text-align: left; width: 100%; }
+    .daypnl { white-space: nowrap; }
+    .confirm-box { margin-top: 8px; }
+    .confirm-actions { display: inline-flex; gap: 6px; margin-left: 8px; }
+    .row-details { margin-top: 6px; }
+    .row-details summary { cursor: pointer; }
+    .add-account { margin-top: 12px; }
+    .add-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; margin-top: 8px; }
+    .add-grid label { display: flex; flex-direction: column; gap: 4px; }
+    .add-grid select, .add-grid input { width: 100%; }
+    .assume-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .assume-grid label { display: flex; flex-direction: column; gap: 4px; }
+    .assume-grid input { width: 100%; }
+    .rules-list { display: flex; flex-direction: column; gap: 8px; }
+    .rule-card { border: 1px solid var(--outline, rgba(255,255,255,0.12)); border-radius: 10px; padding: 10px 12px; }
+    .rule-card summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .rule-table { width: 100%; margin-top: 8px; }
+    .rule-table td { padding: 5px 8px; vertical-align: top; }
+    .rule-table a { color: var(--primary); }
+    .note-list a { color: var(--primary); word-break: break-all; }
+    .note-list { margin: 4px 0 0 18px; padding: 0; }
+    .request-text { white-space: pre-wrap; margin: 8px 0 0; font-size: var(--label-size, 12px); opacity: 0.85; }
+    button[disabled] { opacity: 0.5; cursor: default; }
+    /* no sideways scrolling: tables shrink to their box, and the accounts table turns into cards when it cannot fit */
+    table, .matrix-table { min-width: 0; }
+    .table-scroll { overflow-x: visible; }
+    .matrix-scroll { overflow-x: visible; container-type: inline-size; container-name: matrix; }
+    .ledger-list, .dd-list { overflow-x: hidden; }
+    .rule-table td, .ledger-row, .inline-notice, .acct-sub, .note-list { overflow-wrap: break-word; }
+    .rule-table td:last-child { white-space: nowrap; }
+    .balance-control, .days-wrap { min-width: 0; }
+    .acct-table .balance-control { width: 190px; max-width: 100%; }
+    .acct-table .days-wrap { width: 132px; max-width: 100%; }
+    .acct-name-row { flex-wrap: wrap; }
+    .matrix-table { table-layout: fixed; }
+    .matrix-table .acct-name, .matrix-table .acct-sub { overflow-wrap: anywhere; }
+    .matrix-table th:first-child, .matrix-table td:first-child { width: 32%; }
+    .matrix-cell-btn, .day-header-btn { min-width: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; }
+    @container matrix (max-width: 460px) {
+      .matrix-table th:first-child, .matrix-table td:first-child { width: 26%; }
+      .matrix-cell-btn, .day-header-btn { font-size: 0.625rem; letter-spacing: 0; }
+    }
+    /* .is-cards is set by fitAccountsTable() in ui.js whenever the table is wider than its box */
+    .table-scroll.is-cards .acct-table, .table-scroll.is-cards .acct-table tbody, .table-scroll.is-cards .acct-table tr, .table-scroll.is-cards .acct-table td { display: block; }
+    .table-scroll.is-cards .acct-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .table-scroll.is-cards .acct-table tr[data-acct] {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-md);
+      border: var(--hairline); border-radius: var(--rounded); padding: var(--space-md); margin-bottom: var(--space-sm);
+    }
+    .table-scroll.is-cards .acct-table td { border-bottom: 0; padding: 0; }
+    .table-scroll.is-cards .acct-table tr[data-acct] td.num { text-align: left; }
+    .table-scroll.is-cards .acct-table td[data-label]::before {
+      content: attr(data-label); display: block; margin-bottom: var(--space-xs);
+      font-family: var(--font-label); font-size: var(--label-size); letter-spacing: var(--label-tracking);
+      text-transform: uppercase; color: var(--on-surface-variant);
+    }
+    .table-scroll.is-cards .acct-table td[data-label="Account"], .table-scroll.is-cards .acct-table td[data-label="Actions"], .table-scroll.is-cards .acct-table td[colspan] { grid-column: 1 / -1; }
+    .table-scroll.is-cards .acct-table .action-stack { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; }
+    .table-scroll.is-cards .acct-table .balance-control { width: 100%; }
+    .privacy-line { grid-column: 1 / -1; margin: 0; }
+    #backup-status { grid-column: 1 / -1; }
+    #backup-status:empty { display: none; }
+    /* styled dropdowns (replace the browser's own select list) */
+    .dd { position: relative; width: 100%; }
+    .dd-native { display: none !important; }
+    .dd-btn {
+      display: block; width: 100%; min-height: 44px; text-align: left;
+      font-family: var(--font-label); font-size: var(--body-size); font-variant-numeric: tabular-nums;
+      color: var(--on-surface); background: var(--background);
+      border: var(--hairline-strong); border-radius: var(--rounded);
+      padding: var(--space-xs) var(--space-xl) var(--space-xs) var(--space-sm);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+      transition: border-color var(--dur-micro) var(--ease-out);
+    }
+    .dd-btn:hover, .dd.is-open .dd-btn { border-color: var(--primary); }
+    .dd::after {
+      content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px;
+      border-right: 1.5px solid var(--on-surface-variant); border-bottom: 1.5px solid var(--on-surface-variant);
+      transform: translateY(-70%) rotate(45deg); pointer-events: none;
+      transition: transform var(--dur-micro) var(--ease-out);
+    }
+    .dd.is-open::after { transform: translateY(-30%) rotate(225deg); border-color: var(--primary); }
+    .dd-list {
+      position: fixed; z-index: 1000; overflow-y: auto; max-width: calc(100vw - 16px);
+      background: var(--surface-container-high); border: var(--hairline-strong); border-radius: var(--rounded);
+      padding: var(--space-xs); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+    .dd-list[hidden] { display: none; }
+    .dd-opt {
+      font-family: var(--font-label); font-size: var(--body-size); color: var(--on-surface);
+      padding: var(--space-sm) var(--space-sm) var(--space-sm) calc(var(--space-sm) + 20px);
+      border-radius: calc(var(--rounded) - 2px); cursor: pointer; line-height: 1.35; position: relative;
+    }
+    .dd-opt.is-active { background: var(--primary-container); color: var(--on-primary-container); }
+    .dd-opt[aria-selected="true"] { color: var(--primary); }
+    .dd-opt.is-active[aria-selected="true"] { color: var(--on-primary-container); }
+    .dd-opt[aria-selected="true"]::before {
+      content: ""; position: absolute; left: 10px; top: 50%; width: 5px; height: 9px;
+      border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+      transform: translateY(-65%) rotate(45deg);
+    }
+    .dd-opt.is-disabled { color: var(--on-surface-variant); opacity: 0.5; cursor: default; }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+    <header class="page-header">
+      <div>
+        <h1 class="title">Prop Portfolio Console</h1>
+        <p class="subhead">
+          Any mix of prop firms and plans. Each account is computed from its own plan's rules (drawdown type, lock, payout rules), which are fetched from the firm's official pages into a rules file and shown below with their sources. Sizing (c ÷ k), attack/carry rotation and payout targets come from the trading method, not from the firms.
+        </p>
+      </div>
+      <div class="header-controls">
+        <div class="control-group">
+          <span class="data-label">Risk Divisor (k) · method</span>
+          <div class="segmented" role="group" aria-label="Risk Divisor k">
+            <button type="button" class="seg-btn" id="btn-k-12" aria-pressed="true" onclick="setKFactor(12)">k = 12 Conservative</button>
+            <button type="button" class="seg-btn" id="btn-k-3" aria-pressed="false" onclick="setKFactor(3)">k = 3 Aggressive</button>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-close-session" title="Record every account's end-of-day balance and move to the next weekday" onclick="closeSessionAll()">Close Session (All)</button>
+        <button type="button" class="btn" onclick="exportPortfolioCsv()">Export CSV</button>
+        <button type="button" class="btn" title="Save all your accounts and settings to a file" onclick="backupData()">Back Up</button>
+        <button type="button" class="btn" title="Load a backup file made by this page" onclick="document.getElementById('restore-file').click()">Restore</button>
+        <input type="file" id="restore-file" accept="application/json,.json" hidden onchange="restoreFromFile(this)">
+        <button type="button" class="btn" id="btn-reset-all" data-armed="false" onclick="handleResetPortfolio(this)">Reset All</button>
+      </div>
+    </header>
+    <div class="privacy-line acct-sub">Your accounts and settings are stored only in this browser on this device. Nobody else can see them, and they do not follow you to another browser or device. Use Back Up to keep a copy or move them; clearing this browser's site data erases them.</div>
+    <div id="backup-status" aria-live="polite"></div>
+
+    <div id="global-notice"></div>
+
+    <section aria-label="Portfolio Key Performance Indicators">
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <span class="data-label">Total Profit vs Starting Balances</span>
+          <div class="kpi-value" id="kpi-total-equity">$0</div>
+          <div class="kpi-delta" id="kpi-equity-delta"></div>
+        </article>
+        <article class="kpi-card">
+          <span class="data-label">Total Active Cushion (Σ c)</span>
+          <div class="kpi-value" id="kpi-total-cushion">$0</div>
+          <div class="kpi-delta" id="kpi-cushion-delta"></div>
+        </article>
+        <article class="kpi-card">
+          <span class="data-label">Funded Accounts With Locked Line</span>
+          <div class="kpi-value" id="kpi-locked-count">0 / 0</div>
+          <div class="kpi-delta" id="kpi-locked-delta"></div>
+        </article>
+        <article class="kpi-card">
+          <span class="data-label">Net Received (after split)</span>
+          <div class="kpi-value" id="kpi-cum-payouts">$0</div>
+          <div class="kpi-delta" id="kpi-payouts-delta"></div>
+        </article>
+        <article class="kpi-card">
+          <span class="data-label" id="kpi-attack-label">Today's Attack Risk / Trade (c/k)</span>
+          <div class="kpi-value" id="kpi-attack-cap">$0</div>
+          <div class="kpi-delta cyan" id="kpi-attack-today"></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Account Status Table">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">Accounts &amp; Cushion Ledger</h2>
+          <p class="subhead">
+            The balance box is the live balance. On end-of-day plans it changes the cushion but not the loss line; only Close Day ratchets the line. On intraday-trailing plans a new high moves the line at once, so enter the highest balance reached.
+          </p>
+        </div>
+        <div class="data-label" id="table-k-readout"></div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="acct-table">
+          <thead>
+            <tr>
+              <th>Account</th>
+              <th>Live Balance &amp; Recorded State</th>
+              <th class="num">Loss Line</th>
+              <th class="num">Cushion (c)</th>
+              <th class="num">Risk / Trade</th>
+              <th>Qualifying Days</th>
+              <th>Status</th>
+              <th class="num">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="accounts-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="well add-account" id="add-account-box">
+        <div class="data-label">Add an account or challenge</div>
+        <div class="add-grid">
+          <label class="acct-sub">Plan (from the rules file)
+            <select id="add-plan" onchange="onAddPlanChange()"></select>
+          </label>
+          <label class="acct-sub">Stage
+            <select id="add-phase">
+              <option value="funded">Funded account</option>
+              <option value="eval">Evaluation / challenge</option>
+            </select>
+          </label>
+          <label class="acct-sub">Name
+            <input type="text" class="balance-input text-input" id="add-name" maxlength="40" placeholder="e.g. Flex #1">
+          </label>
+          <label class="acct-sub">Fee paid ($)
+            <input type="number" class="balance-input" id="add-fee" min="0" max="100000" step="1" placeholder="0">
+          </label>
+          <button type="button" class="btn btn-primary" onclick="addAccount()">Add Account</button>
+        </div>
+        <div class="acct-sub" id="add-hint" style="margin-top:6px;"></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Milestone Progress Tracker">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">Line, Lock &amp; Payout Target Tracker</h2>
+          <p class="subhead">Each account is drawn on its own scale from its plan's rules. The payout target is method-derived: the lowest balance where the full payout cap can be taken and the balance afterwards still sits at the lock trigger or buffer.</p>
+        </div>
+        <div class="legend-row">
+          <span class="legend-item"><span class="legend-swatch swatch-loss"></span>Loss Line</span>
+          <span class="legend-item"><span class="legend-swatch swatch-start"></span>Start</span>
+          <span class="legend-item"><span class="legend-swatch swatch-lock"></span>Lock / Buffer</span>
+          <span class="legend-item"><span class="legend-swatch swatch-payout"></span>Target</span>
+        </div>
+      </div>
+      <div class="milestone-list" id="milestone-list"></div>
+    </section>
+
+    <div class="ops-grid">
+      <section class="panel" aria-label="Weekly Attack vs Carry Rotation Matrix">
+        <div class="panel-header">
+          <div>
+            <h2 class="section-title">Weekly Attack vs Carry Rotation · method</h2>
+            <p class="subhead">One Attack account per day (full c / k sizing). The others run Carry mode (micros, sized at the calculator's stop distance) to log their plan's qualifying day.</p>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="resetDefaultRotation()">Default Rotation</button>
+        </div>
+        <div class="matrix-scroll">
+          <table class="matrix-table">
+            <thead><tr id="rotation-thead-row"></tr></thead>
+            <tbody id="rotation-tbody"></tbody>
+          </table>
+        </div>
+        <div class="rotation-summary" id="rotation-summary"></div>
+        <div id="rotation-warning"></div>
+      </section>
+
+      <section class="panel" aria-label="Interactive NQ and MNQ Trade Calculator">
+        <div class="panel-header">
+          <div>
+            <h2 class="section-title">NQ / MNQ Position Size Calculator</h2>
+            <p class="subhead">Dollar risk comes from the account's cushion; the stop distance is a chart decision. Sizes are capped at the plan's contract limit when the rules file has one.</p>
+          </div>
+        </div>
+        <div class="calc-form-grid">
+          <div class="field">
+            <label class="data-label" for="calc-account-select">Source Account</label>
+            <select id="calc-account-select" onchange="onCalcAccountChange(this.value)"></select>
+          </div>
+          <div class="field">
+            <label class="data-label" for="calc-mode-select">Execution Mode</label>
+            <select id="calc-mode-select" onchange="onCalcModeChange(this.value)">
+              <option value="auto">Auto (Match Today's Rotation)</option>
+              <option value="attack">Attack Day (c ÷ k)</option>
+              <option value="carry">Carry Day (micros)</option>
+            </select>
+          </div>
+          <div class="field field-full">
+            <label class="data-label" for="calc-cushion-num">Account Cushion c ($)</label>
+            <div class="slider-number-pair">
+              <input type="range" id="calc-cushion-slider" min="0" max="8000" step="25" value="2000" oninput="syncCalcCushionFromSlider(this.value)">
+              <input type="number" id="calc-cushion-num" min="0" max="20000" step="25" value="2000" onchange="syncCalcCushionFromNumber(this.value)">
+            </div>
+          </div>
+          <div class="field field-full">
+            <label class="data-label" for="calc-stop-num">Chart Stop Loss Distance (Points)</label>
+            <div class="slider-number-pair">
+              <input type="range" id="calc-stop-slider" min="4" max="80" step="1" value="20" oninput="syncCalcStopFromSlider(this.value)">
+              <input type="number" id="calc-stop-num" min="2" max="200" step="1" value="20" onchange="syncCalcStopFromNumber(this.value)">
+            </div>
+          </div>
+          <div class="field field-full">
+            <span class="data-label">Session Stop Presets</span>
+            <div class="preset-row">
+              <button type="button" class="btn btn-sm" onclick="applyStopPreset(12)">Asia Slow (12 pts)</button>
+              <button type="button" class="btn btn-sm" onclick="applyStopPreset(20)">NY Base (20 pts)</button>
+              <button type="button" class="btn btn-sm" onclick="applyStopPreset(30)">NY Open (30 pts)</button>
+              <button type="button" class="btn btn-sm" onclick="applyStopPreset(45)">High Vol (45 pts)</button>
+            </div>
+          </div>
+        </div>
+        <div class="calc-outputs">
+          <div class="calc-hero-tile">
+            <span class="data-label">MNQ Micros ($2 / pt)</span>
+            <div class="calc-big" id="calc-out-mnq">0 MNQ</div>
+            <div class="acct-sub" id="calc-out-mnq-sub"></div>
+          </div>
+          <div class="calc-hero-tile">
+            <span class="data-label">NQ Minis ($20 / pt)</span>
+            <div class="calc-big" id="calc-out-nq">0 NQ</div>
+            <div class="acct-sub" id="calc-out-nq-sub"></div>
+          </div>
+          <div class="calc-sub-tile">
+            <span class="data-label">Dollar Risk Budget</span>
+            <div class="calc-big" id="calc-out-budget">$0</div>
+            <div class="acct-sub" id="calc-out-budget-sub"></div>
+          </div>
+          <div class="calc-sub-tile">
+            <span class="data-label">Mini + Micro Split</span>
+            <div class="calc-big" id="calc-out-hybrid">—</div>
+            <div class="acct-sub" id="calc-out-hybrid-sub"></div>
+          </div>
+        </div>
+        <div class="calc-targets" id="calc-targets"></div>
+        <div id="calc-notice"></div>
+      </section>
+    </div>
+
+    <section class="panel" aria-label="Firm Rules">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">Firm Rules In Use</h2>
+          <p class="subhead" id="rules-summary-line"></p>
+        </div>
+      </div>
+      <div class="rules-list" id="rules-list"></div>
+      <div class="well" style="margin-top:12px;">
+        <div class="data-label">Need a firm or plan that is not listed?</div>
+        <p class="acct-sub" style="margin:6px 0;">This page cannot read other websites, so plans are added by whoever maintains this copy. Describe the plan, copy the request and send it to them. If you maintain the copy yourself, paste the request into a Claude Code session opened in the project: Claude reads the firm's official pages and adds the plan to the rules file. A new plan appears here after the page is updated, marked unconfirmed until you check it against the linked sources.</p>
+        <div class="add-grid">
+          <label class="acct-sub">Firm<input type="text" class="balance-input text-input" id="req-firm" maxlength="60" placeholder="e.g. Tradeify" oninput="renderRequestText()"></label>
+          <label class="acct-sub">Plan / challenge<input type="text" class="balance-input text-input" id="req-plan" maxlength="60" placeholder="e.g. Growth" oninput="renderRequestText()"></label>
+          <label class="acct-sub">Account size<input type="text" class="balance-input text-input" id="req-size" maxlength="20" placeholder="e.g. 50K" oninput="renderRequestText()"></label>
+          <button type="button" class="btn" id="req-copy" onclick="copyRequestText()">Copy Request</button>
+        </div>
+        <pre class="request-text" id="req-text"></pre>
+      </div>
+    </section>
+
+    <section class="ref-grid" aria-label="Method Settings and Cashflow Log">
+      <article class="panel">
+        <div class="panel-header">
+          <h2 class="section-title">Method Settings &amp; Limits</h2>
+          <span class="data-label">not firm rules</span>
+        </div>
+        <div class="assume-grid">
+          <label class="acct-sub">Evaluation pass rate (%)<input type="number" class="balance-input" id="set-pass-rate" min="1" max="100" step="1" onchange="setAssumption('passRatePct', this.value)"></label>
+          <label class="acct-sub">First-payout deadline (sessions)<input type="number" class="balance-input" id="set-deadline" min="0" max="500" step="1" onchange="setAssumption('deadlineSessions', this.value)"></label>
+        </div>
+        <div class="well acct-sub" id="cost-readout" style="margin-bottom:10px;"></div>
+        <ul class="rule-list">
+          <li class="rule-item"><span class="data-label">What is modelled</span><span>End-of-day trailing, intraday trailing and static drawdowns; a line that locks at a peak or on a payout; payout share, buffer, minimum, caps per payout, maximum number of payouts, qualifying days, cycle profit and consistency; a fixed daily loss limit; mini/micro contract limits; evaluation targets.</span></li>
+          <li class="rule-item"><span class="data-label">What is not</span><span>Anything listed under "Not modelled" on a plan, commissions, scaling-plan steps, news or time restrictions, and non-USD or non-futures accounts. Sizing is for NQ and MNQ only.</span></li>
+          <li class="rule-item"><span class="data-label">Blown</span><span>A live balance at or below the loss line is shown as blown on every plan type.</span></li>
+          <li class="rule-item"><span class="data-label">Rules are dated</span><span>Rules are as of the fetch date on each plan. Firms change them; re-fetch before relying on them, and treat the firm's own dashboard as final.</span></li>
+        </ul>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="section-title">Portfolio Cashflow &amp; Event Log</h2>
+            <p class="subhead" id="ledger-summary-line"></p>
+          </div>
+          <div class="action-stack">
+            <input type="number" class="balance-input close-input" id="failed-fee" min="1" max="100000" step="1" placeholder="fee $" aria-label="Failed evaluation fee">
+            <button type="button" class="btn btn-sm" title="Add one failed evaluation fee to the ledger" onclick="logFailedEval()">+ Failed Eval Fee</button>
+            <button type="button" class="btn btn-sm" data-armed="false" onclick="clearEventLog(this)">Clear Log</button>
+          </div>
+        </div>
+        <div class="ledger-list" id="ledger-list"></div>
+      </article>
+    </section>
+  </main>
+
+  <script src="rules.js"></script>
+  <script>
+/* GENERATED by tools/build-rules.js from rules/rules.json. Do not edit. */
+window.PROP_RULES_EMBEDDED = {
+ "schema": 1,
+ "plans": [
+  {
+   "id": "lucid-flex-50k",
+   "firm": "Lucid Trading",
+   "plan": "LucidFlex",
+   "size": 50000,
+   "currency": "USD",
+   "fetchedAt": "2026-12-05",
+   "price": null,
+   "funded": {
+    "drawdown": {
+     "type": "eod_trailing",
+     "amount": 2000,
+     "lockAtPeak": 52100,
+     "lockedLine": 50100,
+     "lockOnPayout": true
+    },
+    "dailyLossLimit": {
+     "kind": "optional",
+     "amount": null
+    },
+    "maxContracts": {
+     "minis": 4,
+     "micros": 40
+    },
+    "payout": {
+     "split": 0.9,
+     "profitShare": 0.5,
+     "buffer": 0,
+     "min": 500,
+     "caps": [
+      2000
+     ],
+     "maxPayouts": 5,
+     "minDays": 5,
+     "minDayProfit": 150,
+     "minCycleProfit": 1,
+     "consistencyPct": null,
+     "consistencyStrict": false
+    }
+   },
+   "evaluation": {
+    "target": 3000,
+    "drawdown": null,
+    "consistencyPct": 40
+   },
+   "notModelled": [
+    "Interpretation: the page says '50% of Profit'; this dashboard uses total profit above the starting balance, not profit since the last payout.",
+    "The price of the evaluation was not found on a page that could be read; enter the fee you paid on each account.",
+    "Scaling plan: a funded account reaches the 4-mini / 40-micro maximum in steps. Only the maximum is applied here.",
+    "The Daily Loss Limit is optional and chosen at purchase. None is applied here.",
+    "Evaluation consistency is 50% instead of 40% if that add-on was bought.",
+    "After 5 payouts the account is moved to live.",
+    "A payout request may be denied if the balance drops before it is processed."
+   ],
+   "blocking": [],
+   "sources": {
+    "funded.drawdown": "https://support.lucidtrading.com/en/articles/12945815-lucidflex-drawdown",
+    "funded.payout": "https://support.lucidtrading.com/en/articles/12945796-lucidflex-payouts",
+    "funded.maxContracts": "https://support.lucidtrading.com/en/articles/12945795-lucidflex-funded-account",
+    "funded.dailyLossLimit": "https://support.lucidtrading.com/en/articles/12945795-lucidflex-funded-account",
+    "evaluation": "https://support.lucidtrading.com/en/articles/12945790-lucidflex-evaluation-account"
+   }
+  },
+  {
+   "id": "lucid-pro-50k",
+   "firm": "Lucid Trading",
+   "plan": "LucidPro",
+   "size": 50000,
+   "currency": "USD",
+   "fetchedAt": "2026-12-05",
+   "price": null,
+   "funded": {
+    "drawdown": {
+     "type": "eod_trailing",
+     "amount": 2000,
+     "lockAtPeak": 52100,
+     "lockedLine": 50100,
+     "lockOnPayout": false
+    },
+    "dailyLossLimit": {
+     "kind": "fixed",
+     "amount": 1200,
+     "scaleAfterLockPct": 60
+    },
+    "maxContracts": null,
+    "payout": {
+     "split": 0.9,
+     "profitShare": 1,
+     "buffer": 2100,
+     "min": 500,
+     "caps": [
+      2000,
+      2500
+     ],
+     "maxPayouts": null,
+     "minDays": 0,
+     "minDayProfit": 0,
+     "minCycleProfit": 500,
+     "consistencyPct": 40,
+     "consistencyStrict": false
+    }
+   },
+   "evaluation": null,
+   "notModelled": [
+    "Interpretation: the LucidPro drawdown page does not say a payout request moves the loss line (the LucidFlex page does), so no lock-on-payout is applied. Payouts need a balance above $52,100, where the line is already locked.",
+    "Accounts bought or reset before 28 Nov 2025 keep a 35% consistency limit and 100% of the first $10,000; the current 40% and 90% are used here.",
+    "The Daily Loss Limit is a soft breach: trading stops for the session but the account is not lost.",
+    "Contract limits and the scaling plan were not fetched, so no contract cap is applied.",
+    "Evaluation rules and the price were not fetched; add this plan as a funded account and enter the fee you paid."
+   ],
+   "blocking": [],
+   "sources": {
+    "funded.drawdown": "https://support.lucidtrading.com/en/articles/12890136-lucidpro-drawdown",
+    "funded.payout": "https://support.lucidtrading.com/en/articles/12890092-lucidpro-payouts",
+    "funded.payout.consistencyPct": "https://support.lucidtrading.com/en/articles/12890109-lucidpro-consistency-percentage",
+    "funded.dailyLossLimit": "https://support.lucidtrading.com/en/articles/12890122-lucidpro-daily-loss-limit"
+   }
+  },
+  {
+   "id": "apex-intraday-50k",
+   "firm": "Apex Trader Funding",
+   "plan": "Intraday Trailing PA",
+   "size": 50000,
+   "currency": "USD",
+   "fetchedAt": "2026-12-05",
+   "price": null,
+   "funded": {
+    "drawdown": {
+     "type": "intraday_trailing",
+     "amount": 2000,
+     "lockAtPeak": 52100,
+     "lockedLine": 50100,
+     "lockOnPayout": false
+    },
+    "dailyLossLimit": {
+     "kind": "tiered",
+     "amount": null,
+     "tiers": [
+      {
+       "fromProfit": 0,
+       "amount": 1000
+      },
+      {
+       "fromProfit": 3000,
+       "amount": 2000
+      },
+      {
+       "fromProfit": 6000,
+       "amount": 3000
+      }
+     ]
+    },
+    "maxContracts": {
+     "minis": 4,
+     "micros": 40,
+     "tiers": [
+      {
+       "fromProfit": 0,
+       "minis": 2,
+       "micros": 20
+      },
+      {
+       "fromProfit": 1500,
+       "minis": 3,
+       "micros": 30
+      },
+      {
+       "fromProfit": 3000,
+       "minis": 4,
+       "micros": 40
+      }
+     ]
+    },
+    "payout": {
+     "split": 1,
+     "profitShare": 1,
+     "buffer": 2100,
+     "min": 500,
+     "caps": [
+      1500,
+      2000,
+      2500,
+      2500,
+      3000,
+      3000
+     ],
+     "maxPayouts": 6,
+     "minDays": 5,
+     "minDayProfit": 200,
+     "minCycleProfit": 0,
+     "consistencyPct": 50,
+     "consistencyStrict": true
+    }
+   },
+   "evaluation": null,
+   "notModelled": [
+    "The peak balance includes unrealised gains during a trade. Enter the highest balance the account reached, not only closed balances.",
+    "Contract limit and Daily Loss Limit follow Apex's scaling levels, set once a day from the previous session's closing profit; the dashboard uses the last recorded close. Ten micros count as one contract.",
+    "Hitting the Daily Loss Limit pauses trading for the session; it does not close the account.",
+    "Inactivity rule: the account is closed without at least two $50 net profit days in any 30 consecutive days.",
+    "Evaluation drawdown depends on the platform (it stops trailing on Rithmic and WealthCharts, never on Tradovate), so evaluations are not modelled; add this plan as a funded account.",
+    "The price was not fetched; enter the fee you paid."
+   ],
+   "blocking": [],
+   "sources": {
+    "funded.drawdown": "https://apextraderfunding.com/help-center/intraday-trailing-drawdown-accounts/intraday-trailing-drawdown-explained/",
+    "funded.payout": "https://apextraderfunding.com/help-center/intraday-trailing-drawdown-accounts/intraday-trailing-drawdown-payouts/",
+    "funded.dailyLossLimit": "https://apextraderfunding.com/help-center/additional-helpful-items/scaling-levels-pa-explained/",
+    "funded.maxContracts": "https://apextraderfunding.com/help-center/additional-helpful-items/scaling-levels-pa-explained/"
+   }
+  },
+  {
+   "id": "topstep-xfa-standard-50k",
+   "firm": "Topstep",
+   "plan": "Express Funded Account (Standard path)",
+   "size": 50000,
+   "currency": "USD",
+   "fetchedAt": "2026-12-05",
+   "price": null,
+   "funded": {
+    "drawdown": {
+     "type": "eod_trailing",
+     "amount": 2000,
+     "lockAtPeak": 2000,
+     "lockedLine": 0,
+     "lockOnPayout": true
+    },
+    "dailyLossLimit": {
+     "kind": "optional",
+     "amount": null
+    },
+    "maxContracts": {
+     "minis": 5,
+     "micros": 50,
+     "tiers": [
+      {
+       "fromProfit": 0,
+       "minis": 2,
+       "micros": 20
+      },
+      {
+       "fromProfit": 1500,
+       "minis": 3,
+       "micros": 30
+      },
+      {
+       "fromProfit": 2001,
+       "minis": 5,
+       "micros": 50
+      }
+     ]
+    },
+    "payout": {
+     "split": 0.9,
+     "profitShare": 0.5,
+     "buffer": 0,
+     "min": 125,
+     "caps": [
+      2000
+     ],
+     "maxPayouts": null,
+     "minDays": 5,
+     "minDayProfit": 150,
+     "minCycleProfit": 0.01,
+     "consistencyPct": null,
+     "consistencyStrict": false
+    },
+    "startBalance": 0
+   },
+   "evaluation": {
+    "target": 3000,
+    "drawdown": {
+     "type": "eod_trailing",
+     "amount": 2000,
+     "lockAtPeak": 52000,
+     "lockedLine": 50000,
+     "lockOnPayout": false
+    },
+    "consistencyPct": 55
+   },
+   "notModelled": [
+    "The funded account's balance starts at $0 (the 50K is buying power), so enter balances exactly as Topstep shows them; the loss line starts at -$2,000. The Trading Combine starts at $50,000, and its profit does not carry over.",
+    "Scaling plan: 2 lots below a $1,500 balance, 3 lots from $1,500 to $2,000, 5 lots above $2,000 (read from an image on the page). Increases apply from the next session; the dashboard uses the last recorded close.",
+    "Interpretation: the payout limit of half the account balance is applied to the balance Topstep shows, capped at the 50K Standard figure from the table.",
+    "The first payout is exempt from the rule of at least $0.01 profit since the last payout; the dashboard applies it to every payout, which only matters for a payout taken at a loss.",
+    "This entry is the Standard payout path only. The Consistency path (3 traded days, largest day at most 40% of net profit, $3,000 cap on a 50K account) is a different rule set, chosen at activation and not changeable, and is not in this entry.",
+    "Limited-time offer: if a Daily Loss Limit was added at checkout of a new Trading Combine bought after the offer began (the page gives 2 June with no year and no end date), the 50K Standard payout cap is $4,000 instead of $2,000. The $2,000 cap is used here.",
+    "The Daily Loss Limit is optional ($1,000 on a 50K account if chosen at purchase, then fixed). None is applied here. Hitting it stops trading for the session; it does not close the account.",
+    "The loss limit moves on end-of-day balance but is enforced in real time on unrealised profit and loss: touching it during a trade closes the account.",
+    "Micro contracts count 10 to 1 mini, except Micro Silver (counts as 2 micros) and Micro Bitcoin and Micro Ether (limited like minis). Limits may be tightened temporarily in volatile markets.",
+    "Interpretation: the pages state no maximum number of payouts, so none is applied. Topstep may move a trader to a Live Funded Account at its discretion.",
+    "A winning day needs $150 or more net profit and locks at 4:00 PM CT. The trading day on which a payout is requested does not count toward the next five.",
+    "Traders who joined the new Topstep dashboard before 12 January 2026 receive 100% of their first $10,000 of lifetime profit; the 90% split is used here.",
+    "ACH and wire payouts carry a $30 fee, taken from the amount received; it is not deducted here.",
+    "An account with no trading for more than 30 days may be closed. Up to 5 Express Funded Accounts may be active at once.",
+    "Back2Funded: a 50K account lost before its first payout can be reactivated for $599 within 30 days, up to 2 times; it restarts at a $0 balance with the loss limit at -$2,000.",
+    "Evaluation (Trading Combine): if the best day is over 55% of the $3,000 target, the target rises to best day divided by 0.55. This is applied here as best day at most 55% of total profit. Interpretation: one page allows a best day equal to 55%, another requires it to be under; equal is treated as allowed, but through rounding a best day of exactly 55% can show as not passed here.",
+    "Price: the 50K Trading Combine is a monthly subscription, $49 a month plus a $149 activation fee per funded account, or $95 a month with no activation fee; a reset costs the same as one month. No single price fits, so enter the total you paid."
+   ],
+   "blocking": [],
+   "sources": {
+    "funded.drawdown": "https://help.topstep.com/en/articles/8284204-what-is-the-maximum-loss-limit",
+    "funded.payout": "https://help.topstep.com/en/articles/8284233-topstep-payout-policy",
+    "funded.payout.eligibility": "https://help.topstep.com/en/articles/8284215-express-funded-account-parameters",
+    "funded.dailyLossLimit": "https://help.topstep.com/en/articles/10490293-daily-loss-limit-in-the-trading-combine-and-express-funded-account",
+    "funded.maxContracts": "https://help.topstep.com/en/articles/8284223-what-is-the-scaling-plan",
+    "evaluation": "https://help.topstep.com/en/articles/8284197-trading-combine-parameters",
+    "evaluation.consistencyPct": "https://help.topstep.com/en/articles/8284208-consistency-at-topstep",
+    "price": "https://help.topstep.com/en/articles/14289835-topstep-pricing-and-payment-questions",
+    "evaluation.drawdown": "https://help.topstep.com/en/articles/8284204-what-is-the-maximum-loss-limit"
+   }
+  },
+  {
+   "id": "tradeify-select-flex-50k",
+   "firm": "Tradeify",
+   "plan": "Select Flex (bought from 1 Sep 2026, standard consistency)",
+   "size": 50000,
+   "currency": "USD",
+   "fetchedAt": "2026-12-05",
+   "price": null,
+   "funded": {
+    "drawdown": {
+     "type": "eod_trailing",
+     "amount": 2000,
+     "lockAtPeak": 52100,
+     "lockedLine": 50100,
+     "lockOnPayout": true
+    },
+    "dailyLossLimit": {
+     "kind": "none",
+     "amount": null
+    },
+    "maxContracts": {
+     "minis": 4,
+     "micros": 40,
+     "tiers": [
+      {
+       "fromProfit": 0,
+       "minis": 2,
+       "micros": 20
+      },
+      {
+       "fromProfit": 1500,
+       "minis": 3,
+       "micros": 30
+      },
+      {
+       "fromProfit": 2000,
+       "minis": 4,
+       "micros": 40
+      }
+     ]
+    },
+    "payout": {
+     "split": 0.9,
+     "profitShare": 0.5,
+     "buffer": 0,
+     "min": 250,
+     "caps": [
+      2500
+     ],
+     "maxPayouts": null,
+     "minDays": 5,
+     "minDayProfit": 150,
+     "minCycleProfit": 1,
+     "consistencyPct": null,
+     "consistencyStrict": false
+    }
+   },
+   "evaluation": {
+    "target": 3000,
+    "drawdown": null,
+    "consistencyPct": 40,
+    "consistencyStrict": false,
+    "maxContracts": {
+     "minis": 4,
+     "micros": 40
+    }
+   },
+   "notModelled": [
+    "Variant: this entry is for accounts bought on or after 1 September 2026 without the 50% consistency add-on. Bought before that date the payout cap is $3,000; with the 50% add-on it is $2,000 and evaluation consistency is 50%.",
+    "Evaluation consistency is 40% here; the 30% option chosen at purchase is not in this entry. Evaluations bought before the new dashboard keep a $2,500 target.",
+    "Scaling steps are kept once reached, even if the balance later falls; the dashboard uses the last recorded close, so after a fall it can show a lower contract limit than Tradeify allows.",
+    "The rule of positive net profit since the last payout does not apply to the first payout; the dashboard applies it to every payout, which only matters for a first payout taken at a loss.",
+    "Interpretation: 'positive net profit' is applied as at least $1, following the page's example of earning losses back 'plus at least $1 more'.",
+    "No maximum number of payouts is stated. After 3 payouts on one account Tradeify may consider moving the trader to a live account, at its discretion.",
+    "The loss limit moves at the end of the day but is enforced in real time: touching it during a trade fails the account.",
+    "Only one payout request can be open at a time. Up to 5 funded accounts may be held.",
+    "The Select Daily payout policy (buffer, daily loss limit, different caps) is a separate plan and is not in this entry.",
+    "The price was not on the pages read; enter the fee you paid."
+   ],
+   "blocking": [],
+   "sources": {
+    "funded.drawdown": "https://help.tradeify.co/en/articles/12853966-select-flex-and-select-daily-payout-policies",
+    "funded.payout": "https://help.tradeify.co/en/articles/12853966-select-flex-and-select-daily-payout-policies",
+    "funded.maxContracts": "https://help.tradeify.co/en/articles/12853966-select-flex-and-select-daily-payout-policies",
+    "funded.dailyLossLimit": "https://help.tradeify.co/en/articles/12853966-select-flex-and-select-daily-payout-policies",
+    "evaluation": "https://help.tradeify.co/en/articles/12853921-select-evaluation-accounts"
+   }
+  },
+  {
+   "id": "fundednext-futures-flex-50k",
+   "firm": "FundedNext Futures",
+   "plan": "Flex",
+   "size": 50000,
+   "currency": "USD",
+   "fetchedAt": "2026-12-05",
+   "price": null,
+   "funded": {
+    "drawdown": {
+     "type": "eod_trailing",
+     "amount": 1500,
+     "lockAtPeak": 51600,
+     "lockedLine": 50100,
+     "lockOnPayout": true
+    },
+    "dailyLossLimit": {
+     "kind": "none",
+     "amount": null
+    },
+    "maxContracts": {
+     "minis": 3,
+     "micros": 30
+    },
+    "payout": {
+     "split": 0.95,
+     "profitShare": 0.5,
+     "buffer": 0,
+     "min": 250,
+     "caps": [
+      1500
+     ],
+     "maxPayouts": 5,
+     "minDays": 5,
+     "minDayProfit": 200,
+     "minCycleProfit": 500,
+     "consistencyPct": null,
+     "consistencyStrict": false
+    }
+   },
+   "evaluation": {
+    "target": 2500,
+    "drawdown": null,
+    "consistencyPct": 40,
+    "consistencyStrict": false
+   },
+   "notModelled": [
+    "Interpretation: the loss limit locks at $50,100. The Flex page says this happens when the balance reaches the lock point; the loss-limit page says the limit trails until it reaches initial balance plus $100. The second reading is used: the line reaches $50,100 at a closing balance of $51,600.",
+    "Interpretation: 'up to 50% of your accumulated profit' is applied to total profit above the starting balance, and the $500 minimum profit to profit since the last withdrawal.",
+    "Price is not one figure: list price $141.99, $74.99 for the first two purchases, $84.99 from the third; a challenge reset is $82.99. Enter the fee you paid.",
+    "Micro-scalping: if 40% or more of a cycle's profit comes from trades closed within 10 seconds, that profit is deducted (funded) or passing is put on hold (challenge). Not computed here.",
+    "Contracts over the limit: profit from the excess contracts is deducted while losses count. The limit does not increase with profit.",
+    "The loss limit moves at the end of the day but a floating loss that reaches it during a trade breaches the account at once.",
+    "A withdrawal is requested at the end of a trading day, and only on a day with no new trade.",
+    "After the fifth withdrawal the account is concluded.",
+    "Challenge consistency is stated as a rising target: a day above 40% of the target raises the profit needed to that day divided by 0.40. It is applied here as best day at most 40% of total profit."
+   ],
+   "blocking": [],
+   "sources": {
+    "funded.drawdown": "https://helpfutures.fundednext.com/en/articles/18732222-fundednext-futures-flex",
+    "funded.drawdown.lock": "https://helpfutures.fundednext.com/en/articles/17230292-daily-loss-limit-and-maximum-loss-limit-at-fundednext-futures",
+    "funded.payout": "https://helpfutures.fundednext.com/en/articles/18732222-fundednext-futures-flex",
+    "funded.maxContracts": "https://helpfutures.fundednext.com/en/articles/18732222-fundednext-futures-flex",
+    "funded.dailyLossLimit": "https://helpfutures.fundednext.com/en/articles/18732222-fundednext-futures-flex",
+    "evaluation": "https://helpfutures.fundednext.com/en/articles/18732222-fundednext-futures-flex",
+    "price": "https://helpfutures.fundednext.com/en/articles/18732222-fundednext-futures-flex"
+   }
+  }
+ ]
+};
+  </script>
+  <script>
+/* Prop-account rule engine. Pure functions, no page access.
+   Firm rules come ONLY from a plan object (see rules/rules.json and SCHEMA.md).
+   Anything taken from the trading method rather than a firm lives in METHOD. */
+(function (root) {
+  'use strict';
+
+  var DRAWDOWN_TYPES = ['eod_trailing', 'intraday_trailing', 'static'];
+  var DLL_KINDS = ['none', 'optional', 'fixed', 'tiered'];
+
+  /* Method constants (from the user's methodology notes, not from any firm). */
+  var METHOD = {
+    CARRY_MAX_MICROS: 5,
+    CARRY_CHECK_R: 1.5,
+    ATTACK_DAY_STOP_FRACTION: 0.5,
+    DEFAULT_DEADLINE_SESSIONS: 15,
+    NQ_POINT_VALUE: 20,
+    MNQ_POINT_VALUE: 2
+  };
+
+  function isNum(v) { return typeof v === 'number' && isFinite(v); }
+  function isStr(v) { return typeof v === 'string' && v.trim().length > 0; }
+  function money(n) { var r = Math.round(n); return (r < 0 ? '-$' : '$') + Math.abs(r).toLocaleString('en-US'); }
+  /* part / whole compared with pct / 100 in whole-number arithmetic, so an exact boundary is judged exactly */
+  function withinPct(part, whole, pct, strict) {
+    if (!(whole > 0)) return false;
+    var l = Math.round(part * 100 * 100), r = Math.round(pct * whole * 100);
+    return strict ? l < r : l <= r;
+  }
+  function validTiers(t, keys) {
+    return Array.isArray(t) && t.length > 0 && t.every(function (x, i) {
+      return x && isNum(x.fromProfit) && (i === 0 ? x.fromProfit === 0 : x.fromProfit > t[i - 1].fromProfit)
+        && keys.every(function (k) { return isNum(x[k]) && x[k] >= 0; });
+    });
+  }
+  function isHttps(v) { return typeof v === 'string' && /^https:\/\/[^\s<>"']+$/.test(v); }
+
+  /* ---------- validation: a plan that fails here is never used for sizing ---------- */
+  function validateDrawdown(dd, where, errs) {
+    if (!dd || typeof dd !== 'object') { errs.push(where + ': missing'); return; }
+    if (DRAWDOWN_TYPES.indexOf(dd.type) < 0) errs.push(where + '.type: unknown drawdown type "' + dd.type + '"');
+    if (!isNum(dd.amount) || dd.amount <= 0) errs.push(where + '.amount: must be a positive number');
+    var hasPeak = dd.lockAtPeak !== null && dd.lockAtPeak !== undefined;
+    var hasLine = dd.lockedLine !== null && dd.lockedLine !== undefined;
+    if (dd.type === 'static') {
+      if (hasPeak || hasLine) errs.push(where + ': a static drawdown has no lock values');
+    } else if (hasPeak !== hasLine) {
+      errs.push(where + ': lockAtPeak and lockedLine must both be set or both be null');
+    } else if (hasPeak) {
+      if (!isNum(dd.lockAtPeak) || !isNum(dd.lockedLine)) errs.push(where + ': lock values must be numbers');
+      else if (isNum(dd.amount) && dd.lockAtPeak - dd.amount !== dd.lockedLine) {
+        errs.push(where + ': lockAtPeak minus amount must equal lockedLine (this engine cannot model a jump in the line)');
+      }
+    }
+    if (dd.lockOnPayout !== undefined && typeof dd.lockOnPayout !== 'boolean') errs.push(where + '.lockOnPayout: must be true or false');
+    if (dd.lockOnPayout && !hasLine) errs.push(where + ': lockOnPayout needs a lockedLine');
+  }
+
+  function validatePlan(plan) {
+    var errs = [];
+    if (!plan || typeof plan !== 'object') return ['plan is not an object'];
+    if (!isStr(plan.id) || !/^[a-z0-9][a-z0-9-]{1,60}$/.test(plan.id)) errs.push('id: lowercase letters, digits and dashes only');
+    if (!isStr(plan.firm)) errs.push('firm: missing');
+    if (!isStr(plan.plan)) errs.push('plan: missing');
+    if (!isNum(plan.size) || plan.size <= 0) errs.push('size: must be a positive number');
+    if (plan.currency !== 'USD') errs.push('currency: only USD accounts are supported');
+    if (!isStr(plan.fetchedAt) || !/^\d{4}-\d{2}-\d{2}$/.test(plan.fetchedAt)) errs.push('fetchedAt: must be a YYYY-MM-DD date');
+    if (plan.price !== null && !(isNum(plan.price) && plan.price >= 0)) errs.push('price: number or null');
+
+    var f = plan.funded;
+    if (!f || typeof f !== 'object') { errs.push('funded: missing'); return errs; }
+    if (f.startBalance !== undefined && f.startBalance !== null && !(isNum(f.startBalance) && f.startBalance >= 0)) errs.push('funded.startBalance: number >= 0, or leave out when the balance starts at the account size');
+    validateDrawdown(f.drawdown, 'funded.drawdown', errs);
+
+    var dll = f.dailyLossLimit;
+    if (!dll || DLL_KINDS.indexOf(dll.kind) < 0) errs.push('funded.dailyLossLimit.kind: one of ' + DLL_KINDS.join(', '));
+    else {
+      if (dll.amount !== null && !(isNum(dll.amount) && dll.amount > 0)) errs.push('funded.dailyLossLimit.amount: positive number or null');
+      if (dll.kind === 'fixed' && dll.amount === null) errs.push('funded.dailyLossLimit: a fixed limit needs an amount');
+      if (dll.kind !== 'fixed' && dll.amount !== null) errs.push('funded.dailyLossLimit: only a fixed limit has an amount; use null (and tiers for a tiered limit)');
+      if (dll.tiers !== undefined && dll.tiers !== null) {
+        if (dll.kind !== 'tiered') errs.push('funded.dailyLossLimit.tiers: only for kind "tiered"');
+        else if (!validTiers(dll.tiers, ['amount'])) errs.push('funded.dailyLossLimit.tiers: list of {fromProfit, amount}, first fromProfit 0, ascending');
+      }
+      if (dll.scaleAfterLockPct !== undefined && dll.scaleAfterLockPct !== null && !(isNum(dll.scaleAfterLockPct) && dll.scaleAfterLockPct > 0 && dll.scaleAfterLockPct <= 100)) errs.push('funded.dailyLossLimit.scaleAfterLockPct: 0-100 or null');
+    }
+
+    var mc = f.maxContracts;
+    if (mc !== null && !(mc && isNum(mc.minis) && isNum(mc.micros) && mc.minis >= 0 && mc.micros >= 0)) errs.push('funded.maxContracts: {minis, micros} or null');
+    if (mc && mc.tiers !== undefined && mc.tiers !== null && !validTiers(mc.tiers, ['minis', 'micros'])) errs.push('funded.maxContracts.tiers: list of {fromProfit, minis, micros}, first fromProfit 0, ascending');
+
+    var p = f.payout;
+    if (!p || typeof p !== 'object') errs.push('funded.payout: missing');
+    else {
+      if (!(isNum(p.split) && p.split > 0 && p.split <= 1)) errs.push('funded.payout.split: fraction between 0 and 1');
+      if (!(isNum(p.profitShare) && p.profitShare > 0 && p.profitShare <= 1)) errs.push('funded.payout.profitShare: fraction between 0 and 1');
+      if (!(isNum(p.buffer) && p.buffer >= 0)) errs.push('funded.payout.buffer: number >= 0');
+      if (!(isNum(p.min) && p.min >= 0)) errs.push('funded.payout.min: number >= 0');
+      if (!Array.isArray(p.caps) || p.caps.length === 0 || !p.caps.every(function (c) { return isNum(c) && c > 0; })) errs.push('funded.payout.caps: non-empty list of positive numbers');
+      if (p.maxPayouts !== null && !(isNum(p.maxPayouts) && p.maxPayouts > 0 && Math.floor(p.maxPayouts) === p.maxPayouts)) errs.push('funded.payout.maxPayouts: whole number or null');
+      if (!(isNum(p.minDays) && p.minDays >= 0)) errs.push('funded.payout.minDays: number >= 0');
+      if (!(isNum(p.minDayProfit) && p.minDayProfit >= 0)) errs.push('funded.payout.minDayProfit: number >= 0');
+      if (!(isNum(p.minCycleProfit) && p.minCycleProfit >= 0)) errs.push('funded.payout.minCycleProfit: number >= 0');
+      if (p.consistencyPct !== null && !(isNum(p.consistencyPct) && p.consistencyPct > 0 && p.consistencyPct <= 100)) errs.push('funded.payout.consistencyPct: 0-100 or null');
+      if (typeof p.consistencyStrict !== 'boolean') errs.push('funded.payout.consistencyStrict: true or false');
+    }
+
+    if (plan.evaluation !== null && plan.evaluation !== undefined) {
+      var e = plan.evaluation;
+      if (!(isNum(e.target) && e.target > 0)) errs.push('evaluation.target: positive number');
+      if (e.startBalance !== undefined && e.startBalance !== null && !(isNum(e.startBalance) && e.startBalance >= 0)) errs.push('evaluation.startBalance: number >= 0');
+      if (e.consistencyStrict !== undefined && typeof e.consistencyStrict !== 'boolean') errs.push('evaluation.consistencyStrict: true or false');
+      var emc = e.maxContracts;
+      if (emc !== undefined && emc !== null) {
+        if (!(isNum(emc.minis) && isNum(emc.micros) && emc.minis >= 0 && emc.micros >= 0)) errs.push('evaluation.maxContracts: {minis, micros} or null');
+        else if (emc.tiers !== undefined && emc.tiers !== null && !validTiers(emc.tiers, ['minis', 'micros'])) errs.push('evaluation.maxContracts.tiers: list of {fromProfit, minis, micros}');
+      }
+      if (e.drawdown !== null && e.drawdown !== undefined) validateDrawdown(e.drawdown, 'evaluation.drawdown', errs);
+      else if (startBalance(plan, 'eval') !== startBalance(plan, 'funded')) errs.push('evaluation.drawdown: required when the evaluation and the funded account start at different balances (lock values are balances, not offsets)');
+      if (e.consistencyPct !== null && e.consistencyPct !== undefined && !(isNum(e.consistencyPct) && e.consistencyPct > 0 && e.consistencyPct <= 100)) errs.push('evaluation.consistencyPct: 0-100 or null');
+    }
+
+    if (!Array.isArray(plan.notModelled) || !plan.notModelled.every(isStr)) errs.push('notModelled: list of sentences (may be empty)');
+    if (!Array.isArray(plan.blocking) || !plan.blocking.every(isStr)) errs.push('blocking: list of sentences (may be empty)');
+    else if (plan.blocking.length) errs.push('blocked: ' + plan.blocking.join(' | '));
+
+    var s = plan.sources;
+    if (!s || typeof s !== 'object') errs.push('sources: missing');
+    else {
+      ['funded.drawdown', 'funded.payout'].forEach(function (k) { if (!s[k]) errs.push('sources["' + k + '"]: required'); });
+      Object.keys(s).forEach(function (k) { if (!isHttps(s[k])) errs.push('sources["' + k + '"]: must be an https link'); });
+    }
+    return errs;
+  }
+
+  /* ---------- plan comparison (ties a confirmation to the exact values confirmed) ---------- */
+  function flattenPlan(plan) {
+    var out = {};
+    (function walk(v, path) {
+      if (v !== null && typeof v === 'object') {
+        var keys = Array.isArray(v) ? v.map(function (_, i) { return i; }) : Object.keys(v).sort();
+        if (keys.length === 0) out[path] = Array.isArray(v) ? '[]' : '{}';
+        keys.forEach(function (k) { walk(v[k], path ? path + '.' + k : String(k)); });
+      } else out[path] = v === undefined ? null : v;
+    })(plan, '');
+    delete out.fetchedAt;
+    return out;
+  }
+
+  function diffPlans(confirmedFlat, plan) {
+    var now = flattenPlan(plan), changes = [];
+    var keys = {};
+    Object.keys(confirmedFlat || {}).forEach(function (k) { keys[k] = 1; });
+    Object.keys(now).forEach(function (k) { keys[k] = 1; });
+    Object.keys(keys).sort().forEach(function (k) {
+      var a = confirmedFlat ? confirmedFlat[k] : undefined, b = now[k];
+      if (a !== b) changes.push({ path: k, was: a === undefined ? null : a, now: b === undefined ? null : b });
+    });
+    return changes;
+  }
+
+  /* ---------- rules for the account's current phase ---------- */
+  function startBalance(plan, phase) {
+    var src = phase === 'eval' && plan.evaluation ? plan.evaluation : plan.funded;
+    return isNum(src.startBalance) ? src.startBalance : plan.size;
+  }
+
+  function rulesFor(plan, acct) {
+    var f = plan.funded;
+    if (acct.phase === 'eval' && plan.evaluation) {
+      return {
+        phase: 'eval', start: startBalance(plan, 'eval'),
+        drawdown: plan.evaluation.drawdown || f.drawdown,
+        payout: null,
+        dll: f.dailyLossLimit,
+        maxContracts: plan.evaluation.maxContracts !== undefined ? plan.evaluation.maxContracts : f.maxContracts,
+        evalTarget: plan.evaluation.target,
+        evalConsistencyPct: plan.evaluation.consistencyPct === undefined ? null : plan.evaluation.consistencyPct,
+        evalConsistencyStrict: plan.evaluation.consistencyStrict === true
+      };
+    }
+    return { phase: 'funded', start: startBalance(plan, 'funded'), drawdown: f.drawdown, payout: f.payout, dll: f.dailyLossLimit, maxContracts: f.maxContracts, evalTarget: null, evalConsistencyPct: null, evalConsistencyStrict: false };
+  }
+
+  function freshAccountState(plan, phase) {
+    var ph = phase === 'eval' && plan.evaluation ? 'eval' : 'funded';
+    var start = startBalance(plan, ph);
+    return {
+      phase: ph,
+      balance: start, lastClose: start, peak: start,
+      activeDays: 0, payoutCount: 0, lockedByPayout: false,
+      sessions: 0, closedToday: false, lineEdited: false,
+      cycleStart: start, cycleBestDay: 0, targetOverride: null
+    };
+  }
+
+  /* The tier that applies today is set by the previous session's closing profit. */
+  function tierFor(tiers, profit) {
+    var hit = tiers[0];
+    for (var i = 0; i < tiers.length; i++) if (profit >= tiers[i].fromProfit) hit = tiers[i];
+    return hit;
+  }
+  function contractLimit(acct, R) {
+    var mc = R.maxContracts;
+    if (!mc) return null;
+    if (!mc.tiers) return { minis: mc.minis, micros: mc.micros, tiered: false };
+    var t = tierFor(mc.tiers, acct.lastClose - R.start);
+    return { minis: Math.min(t.minis, mc.minis), micros: Math.min(t.micros, mc.micros), tiered: true };
+  }
+
+  function payoutCap(p, payoutIndex) {
+    return p.caps[Math.min(payoutIndex, p.caps.length - 1)];
+  }
+
+  /* Method-derived: the lowest balance where the full cap can be withdrawn while the
+     balance afterwards still sits at the lock trigger (or the buffer). Not a firm rule. */
+  function methodTarget(plan, payoutIndex) {
+    var f = plan.funded, p = f.payout, dd = f.drawdown;
+    var cap = payoutCap(p, payoutIndex);
+    var start = startBalance(plan, 'funded');
+    var fullCap = start + p.buffer + cap / p.profitShare;
+    var keepLevel = (dd.type !== 'static' && dd.lockAtPeak !== null && dd.lockAtPeak !== undefined) ? dd.lockAtPeak : start + p.buffer;
+    return Math.ceil(Math.max(fullCap, keepLevel + cap));
+  }
+
+  function computeLine(acct, plan) {
+    var R = rulesFor(plan, acct), dd = R.drawdown;
+    if (dd.type === 'static') return { line: R.start - dd.amount, isLocked: false, isStatic: true };
+    var trail = acct.peak - dd.amount;
+    var hasLock = dd.lockedLine !== null && dd.lockedLine !== undefined;
+    var line = hasLock ? Math.min(trail, dd.lockedLine) : trail;
+    if (hasLock && R.phase === 'funded' && dd.lockOnPayout && (acct.payoutCount > 0 || acct.lockedByPayout)) line = dd.lockedLine;
+    return { line: line, isLocked: hasLock && line >= dd.lockedLine, isStatic: false };
+  }
+
+  function dailyLossLimit(acct, plan, R) {
+    var dll = R.dll, dd = R.drawdown;
+    if (!dll) return null;
+    if (dll.kind === 'tiered') return dll.tiers ? tierFor(dll.tiers, acct.lastClose - R.start).amount : null;
+    if (dll.kind !== 'fixed' || dll.amount === null) return null;
+    var amount = dll.amount;
+    if (dll.scaleAfterLockPct && R.phase === 'funded' && dd.lockAtPeak !== null && dd.lockAtPeak !== undefined && acct.peak > dd.lockAtPeak) {
+      amount = Math.floor((acct.peak - R.start) * dll.scaleAfterLockPct / 100);
+    }
+    return amount;
+  }
+
+  /* ---------- everything the page shows for one account ---------- */
+  function metrics(acct, plan, kFactor, deadlineSessions) {
+    var R = rulesFor(plan, acct);
+    var L = computeLine(acct, plan);
+    var isBlown = acct.balance <= L.line;
+    var cushion = Math.max(0, acct.balance - L.line);
+    var dayPnl = acct.balance - acct.lastClose;
+
+    var dllAmount = dailyLossLimit(acct, plan, R);
+    var dllHit = dllAmount !== null && dayPnl <= -dllAmount;
+    var dllRoom = dllAmount === null ? null : Math.max(0, dllAmount + dayPnl);
+
+    var riskPerTrade = (isBlown || dllHit) ? 0 : Math.floor(cushion / kFactor);
+    if (dllRoom !== null) riskPerTrade = Math.min(riskPerTrade, Math.floor(dllRoom));
+
+    var m = {
+      phase: R.phase, drawdownType: R.drawdown.type, lossLine: L.line, isLocked: L.isLocked, isStatic: L.isStatic,
+      isBlown: isBlown, cushion: cushion, dayPnl: dayPnl, riskPerTrade: riskPerTrade,
+      dllAmount: dllAmount, dllHit: dllHit, dllRoom: dllRoom, dllKind: R.dll ? R.dll.kind : 'none',
+      maxContracts: contractLimit(acct, R), start: R.start,
+      minDayProfit: R.payout ? R.payout.minDayProfit : 0, minDays: R.payout ? R.payout.minDays : 0,
+      potentialPayout: 0, postPayoutCushion: 0, canWithdraw: false, isOptimalReady: false,
+      target: null, unmet: [], consistencyRatio: null, cycleProfit: acct.balance - acct.cycleStart,
+      evalTarget: null, evalPassed: false, inFirstCycle: false, pastDeadline: false,
+      eligibilityLabel: '', eligibilityClass: 'chip-muted', eligibilityNote: ''
+    };
+
+    if (R.phase === 'eval') {
+      var targetBal = R.start + R.evalTarget;
+      var profit = acct.balance - R.start;
+      var best = Math.max(acct.cycleBestDay, dayPnl);
+      var ratio = profit > 0 ? best / profit * 100 : null;
+      var consOk = R.evalConsistencyPct === null || withinPct(best, profit, R.evalConsistencyPct, R.evalConsistencyStrict);
+      m.evalTarget = targetBal; m.target = targetBal; m.consistencyRatio = ratio;
+      m.evalPassed = !isBlown && acct.balance >= targetBal && consOk;
+      if (isBlown) { m.eligibilityLabel = 'Evaluation failed'; m.eligibilityClass = 'chip-error'; m.eligibilityNote = 'At or below the loss line'; }
+      else if (m.evalPassed) { m.eligibilityLabel = 'Target reached'; m.eligibilityClass = 'chip-sage'; m.eligibilityNote = 'Mark as passed once the firm confirms'; }
+      else if (acct.balance >= targetBal) { m.eligibilityLabel = 'Target hit · consistency'; m.eligibilityClass = 'chip-amber'; m.eligibilityNote = 'Best day is ' + Math.round(ratio) + '% of profit; limit ' + R.evalConsistencyPct + '%'; }
+      else { m.eligibilityLabel = 'Evaluation'; m.eligibilityClass = 'chip-cyan'; m.eligibilityNote = money(targetBal - acct.balance) + ' to the ' + money(targetBal) + ' target'; }
+      return m;
+    }
+
+    var p = R.payout, dd = R.drawdown;
+    var cap = payoutCap(p, acct.payoutCount);
+    var base = acct.balance - R.start - p.buffer;
+    var avail = Math.min(cap, Math.floor(p.profitShare * Math.max(0, base)));
+    var lineAfter = (dd.lockOnPayout && dd.lockedLine !== null && dd.lockedLine !== undefined) ? dd.lockedLine : L.line;
+    var post = acct.balance - avail;
+    var hasDays = acct.activeDays >= p.minDays;
+    var underCap = p.maxPayouts === null || acct.payoutCount < p.maxPayouts;
+    var cycleOk = m.cycleProfit >= p.minCycleProfit;
+    var bestDay = Math.max(acct.cycleBestDay, dayPnl);
+    var cRatio = m.cycleProfit > 0 ? bestDay / m.cycleProfit * 100 : null;
+    var consistencyOk = p.consistencyPct === null || withinPct(bestDay, m.cycleProfit, p.consistencyPct, p.consistencyStrict);
+
+    if (!hasDays) m.unmet.push((p.minDays - acct.activeDays) + ' more day(s) of at least ' + money(p.minDayProfit));
+    if (avail < p.min) m.unmet.push('withdrawable ' + money(avail) + ' is under the ' + money(p.min) + ' minimum');
+    if (!cycleOk) m.unmet.push('cycle profit ' + money(m.cycleProfit) + ' is under the required ' + money(p.minCycleProfit));
+    if (!consistencyOk) m.unmet.push('best day is ' + (cRatio === null ? 'n/a' : Math.round(cRatio) + '%') + ' of cycle profit; must be ' + (p.consistencyStrict ? 'under ' : 'at most ') + p.consistencyPct + '%');
+    if (avail >= p.min && avail > 0 && !(post > lineAfter)) m.unmet.push('payout would leave no cushion');
+
+    m.potentialPayout = avail;
+    m.postPayoutCushion = Math.max(0, post - lineAfter);
+    m.consistencyRatio = cRatio;
+    m.canWithdraw = !isBlown && underCap && m.unmet.length === 0;
+    m.derivedTarget = methodTarget(plan, acct.payoutCount);
+    m.target = isNum(acct.targetOverride) ? acct.targetOverride : m.derivedTarget;
+    m.isOptimalReady = m.canWithdraw && acct.balance >= m.target;
+    m.atCap = avail >= cap;
+    m.inFirstCycle = acct.payoutCount === 0;
+    m.pastDeadline = !isBlown && m.inFirstCycle && isNum(deadlineSessions) && deadlineSessions > 0 && acct.sessions > deadlineSessions && acct.balance < m.target;
+
+    if (isBlown) { m.eligibilityLabel = 'Blown'; m.eligibilityClass = 'chip-error'; m.eligibilityNote = 'Replace: new evaluation needed'; }
+    else if (!underCap) { m.eligibilityLabel = p.maxPayouts + '/' + p.maxPayouts + ' payouts done'; m.eligibilityClass = 'chip-sage'; m.eligibilityNote = 'This account has taken its maximum number of payouts'; }
+    else if (m.isOptimalReady) { m.eligibilityLabel = 'Payout at method target (' + money(avail) + ')'; m.eligibilityClass = 'chip-sage'; m.eligibilityNote = 'Cushion after payout: ' + money(m.postPayoutCushion); }
+    else if (m.canWithdraw) {
+      var earlyLock = dd.lockOnPayout && !L.isLocked;
+      m.eligibilityLabel = earlyLock ? 'Eligible (locks line early)' : 'Eligible';
+      m.eligibilityClass = 'chip-amber';
+      m.eligibilityNote = earlyLock
+        ? 'Taking ' + money(avail) + ' locks the line at ' + money(dd.lockedLine) + '; ' + money(m.postPayoutCushion) + ' cushion left'
+        : (m.atCap ? 'Full ' + money(avail) + ' available' : 'Can take ' + money(avail)) + '; ' + money(m.postPayoutCushion) + ' cushion left (method target ' + money(m.target) + ')';
+    } else {
+      m.eligibilityLabel = L.isStatic ? 'Building' : (L.isLocked ? 'Locked · building' : 'Chased · building');
+      m.eligibilityClass = L.isLocked ? 'chip-cyan' : 'chip-muted';
+      m.eligibilityNote = 'Not yet: ' + m.unmet.join('; ');
+    }
+    return m;
+  }
+
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+
+  /* ---------- state changes ---------- */
+  /* A live balance moves the line only on intraday-trailing plans (their peak includes intraday highs). */
+  function applyBalance(acct, plan, value) {
+    acct.balance = value;
+    if (rulesFor(plan, acct).drawdown.type === 'intraday_trailing' && value > acct.peak) acct.peak = value;
+  }
+
+  /* The end-of-day close: ratchets the peak, counts a qualifying day and a session. Once per session. */
+  function applyClose(acct, plan) {
+    var m = metrics(acct, plan, 1, null);
+    if (m.isBlown || acct.closedToday) return false;
+    var dayPnl = acct.balance - acct.lastClose;
+    if (m.phase === 'funded' && m.minDays > 0 && dayPnl >= m.minDayProfit && acct.activeDays < m.minDays) acct.activeDays += 1;
+    if (dayPnl > acct.cycleBestDay) acct.cycleBestDay = dayPnl;
+    if (acct.balance > acct.peak) acct.peak = acct.balance;
+    acct.lastClose = acct.balance;
+    acct.sessions += 1;
+    acct.closedToday = true;
+    return true;
+  }
+
+  function applyPayout(acct, plan, kFactor) {
+    var m = metrics(acct, plan, kFactor || 1, null);
+    if (!m.canWithdraw) return null;
+    var gross = m.potentialPayout;
+    var net = Math.round(gross * plan.funded.payout.split);
+    acct.balance -= gross;
+    acct.lastClose = acct.balance;
+    acct.lockedByPayout = true;
+    acct.payoutCount += 1;
+    acct.activeDays = 0;
+    acct.cycleStart = acct.balance;
+    acct.cycleBestDay = 0;
+    return { gross: gross, net: net, atTarget: m.isOptimalReady, cycle: acct.payoutCount };
+  }
+
+  /* ---------- sizing ---------- */
+  function carrySize(cushion, kFactor, stopPts, minDayProfit, maxContracts) {
+    var cost = stopPts * METHOD.MNQ_POINT_VALUE;
+    var limit = METHOD.CARRY_MAX_MICROS;
+    if (maxContracts && isNum(maxContracts.micros)) limit = Math.min(limit, maxContracts.micros);
+    var n = Math.floor(Math.floor(cushion / kFactor) / cost);
+    n = Math.min(limit, Math.max(cushion > cost ? 1 : 0, n));
+    var risk = n * cost, best = risk * METHOD.CARRY_CHECK_R;
+    return { contracts: n, risk: risk, bestCase: best, reachesMinimum: best >= minDayProfit };
+  }
+
+  /* Attack size, capped by the plan's contract limit (10 micros count as 1 mini). */
+  function attackSize(budget, stopPts, maxContracts) {
+    var mnqCost = stopPts * METHOD.MNQ_POINT_VALUE, nqCost = stopPts * METHOD.NQ_POINT_VALUE;
+    var mnq = Math.floor(budget / mnqCost), nq = Math.floor(budget / nqCost);
+    var capped = false;
+    if (maxContracts) {
+      if (mnq > maxContracts.micros) { mnq = maxContracts.micros; capped = true; }
+      if (nq > maxContracts.minis) { nq = maxContracts.minis; capped = true; }
+    }
+    var hNq = nq;
+    var hMnq = Math.floor((budget - hNq * nqCost) / mnqCost);
+    if (maxContracts) {
+      var microRoom = Math.max(0, maxContracts.micros - hNq * 10);
+      if (hMnq > microRoom) { hMnq = microRoom; capped = true; }
+    }
+    return { mnq: mnq, nq: nq, hybridNq: hNq, hybridMnq: hMnq, hybridRisk: hNq * nqCost + hMnq * mnqCost, mnqCost: mnqCost, nqCost: nqCost, capped: capped };
+  }
+
+  var api = {
+    METHOD: METHOD, DRAWDOWN_TYPES: DRAWDOWN_TYPES,
+    validatePlan: validatePlan, flattenPlan: flattenPlan, diffPlans: diffPlans,
+    rulesFor: rulesFor, freshAccountState: freshAccountState, payoutCap: payoutCap, methodTarget: methodTarget,
+    computeLine: computeLine, metrics: metrics, applyBalance: applyBalance, applyClose: applyClose, applyPayout: applyPayout,
+    carrySize: carrySize, attackSize: attackSize, fmt: fmt, money: money, isHttps: isHttps, startBalance: startBalance, withinPct: withinPct
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.PropEngine = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+  </script>
+  <script>
+/* Page logic. All firm rules come from window.PROP_RULES via PropEngine; nothing firm-specific is hard-coded here. */
+const E = window.PropEngine;
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const STORAGE_KEY = 'prop-console-v3';
+const STALE_DAYS = 30;
+const BAL_LIMIT = 10000000;
+
+/* Text from the rules file and from the user is never trusted as HTML. */
+function esc(v) {
+  return String(v === null || v === undefined ? '' : v).replace(/[&<>"'`]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
+}
+const fmt = E.fmt, money = E.money;
+function signed(n) { const r = Math.round(n); return r > 0 ? `+${money(r)}` : (r < 0 ? money(r) : '$0'); }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function $(id) { return document.getElementById(id); }
+
+/* ---------- rules ---------- */
+const RULES_SOURCE = window.PROP_RULES ? 'rules.js' : (window.PROP_RULES_EMBEDDED ? 'the copy embedded when this page was built' : 'none');
+const RULES = window.PROP_RULES || window.PROP_RULES_EMBEDDED || { plans: [] };
+const PLAN_LIST = (Array.isArray(RULES.plans) ? RULES.plans : []).map(plan => {
+  let errors;
+  try { errors = E.validatePlan(plan); } catch (err) { errors = ['could not be read']; }
+  return { plan: plan, errors: errors, id: plan && typeof plan.id === 'string' ? plan.id : '' };
+});
+function planEntry(id) { return PLAN_LIST.find(p => p.id === id && p.id) || null; }
+function daysSince(dateStr) {
+  const t = Date.parse(dateStr + 'T00:00:00Z');
+  return isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : null;
+}
+/* usable: rules passed validation. confirmed: the user ticked exactly these values. */
+function planStatus(entry) {
+  if (!entry) return { usable: false, confirmed: false, changes: [], reason: 'This plan is not in the rules file.' };
+  if (entry.errors.length) return { usable: false, confirmed: false, changes: [], reason: entry.errors.join('; ') };
+  const snap = appState.confirmed[entry.id];
+  const changes = snap ? E.diffPlans(snap, entry.plan) : [];
+  const age = daysSince(entry.plan.fetchedAt);
+  return { usable: true, confirmed: !!snap && changes.length === 0, everConfirmed: !!snap, changes: changes, age: age, stale: age !== null && age > STALE_DAYS, reason: '' };
+}
+
+/* ---------- state ---------- */
+function buildFreshStartState() {
+  return {
+    version: 3, kFactor: 12, activeDayIndex: 0, rotation: [null, null, null, null, null],
+    calcAccount: 'custom', calcMode: 'auto', calcCustomCushion: 2000, calcStopPoints: 20,
+    passRatePct: 56, deadlineSessions: E.METHOD.DEFAULT_DEADLINE_SESSIONS,
+    nextId: 1, accounts: [], events: [], totalFeesSpent: 0, cumulativePayouts: 0, cumulativeGross: 0,
+    confirmed: {}
+  };
+}
+let appState = buildFreshStartState();
+let pendingEdit = null;          /* an edit that would lower a loss line, awaiting a second click; never saved */
+const openDetails = new Set();   /* which account rows have their details open; never saved */
+
+function acctById(id) { return appState.accounts.find(a => a.id === id) || null; }
+function ctx(acct) {
+  const entry = planEntry(acct.planId);
+  const status = planStatus(entry);
+  if (!status.usable) return { acct: acct, entry: entry, status: status, plan: null, m: null };
+  return { acct: acct, entry: entry, status: status, plan: entry.plan, m: E.metrics(acct, entry.plan, appState.kFactor, appState.deadlineSessions) };
+}
+function usableCtxs() { return appState.accounts.map(ctx).filter(c => c.m); }
+function stopPts() { return Math.max(1, Number(appState.calcStopPoints) || 20); }
+function todayAttackId() { return appState.rotation[appState.activeDayIndex]; }
+
+async function persistState() {
+  if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === 'function') {
+    try { await window.notebookAppApi.setAppState(appState); } catch (err) { /* transient host error */ }
+    return;
+  }
+  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (err) { /* storage unavailable */ }
+}
+function isValidState(s) {
+  const num = v => typeof v === 'number' && isFinite(v);
+  return !!s && s.version === 3 && Array.isArray(s.accounts) && Array.isArray(s.rotation) && s.rotation.length === 5
+    && Array.isArray(s.events) && s.confirmed && typeof s.confirmed === 'object' && num(s.nextId)
+    && s.accounts.every(a => a && typeof a.id === 'string' && /^a\d+$/.test(a.id) && typeof a.planId === 'string'
+      && num(a.balance) && num(a.peak) && num(a.lastClose) && num(a.cycleStart) && num(a.cycleBestDay));
+}
+
+/* ---------- rendering ---------- */
+function renderAll() {
+  renderHeaderState(); renderGlobalNotice(); renderKPIs(); renderAccountsTable(); renderAddForm();
+  renderMilestones(); renderRotationMatrix(); renderCalculator(); renderRules(); renderLedger(); renderRequestText();
+}
+
+function renderHeaderState() {
+  $('btn-k-12').setAttribute('aria-pressed', appState.kFactor === 12 ? 'true' : 'false');
+  $('btn-k-3').setAttribute('aria-pressed', appState.kFactor === 3 ? 'true' : 'false');
+  $('table-k-readout').textContent = `Sizing Policy: c ÷ ${appState.kFactor} (${(100 / appState.kFactor).toFixed(1)}% of cushion / trade)`;
+  $('btn-close-session').textContent = `Close ${WEEKDAYS[appState.activeDayIndex]} Session (All)`;
+}
+
+function renderGlobalNotice() {
+  const box = $('global-notice');
+  const msgs = [];
+  if (PLAN_LIST.length === 0) msgs.push(`<div class="inline-notice notice-error">No rules file was loaded, so no account can be computed. Keep rules.js next to this page.</div>`);
+  else if (RULES_SOURCE !== 'rules.js') msgs.push(`<div class="inline-notice notice-amber">rules.js could not be loaded; using ${esc(RULES_SOURCE)}. Newly fetched plans will not appear.</div>`);
+  const cs = appState.accounts.map(ctx);
+  const broken = cs.filter(c => !c.m);
+  if (broken.length) msgs.push(`<div class="inline-notice notice-error">${broken.length} account(s) have no usable rules and show no numbers: ${esc(broken.map(c => c.acct.name).join(', '))}.</div>`);
+  const unconfirmed = [...new Set(cs.filter(c => c.m && !c.status.confirmed).map(c => c.entry.id))];
+  if (unconfirmed.length) msgs.push(`<div class="inline-notice notice-amber">Rules in use that you have not confirmed against the firm's pages: ${esc(unconfirmed.join(', '))}. Check them under "Firm Rules In Use".</div>`);
+  box.innerHTML = msgs.join('');
+}
+
+function renderKPIs() {
+  const cs = usableCtxs();
+  const total = cs.reduce((s, c) => s + (c.acct.balance - c.m.start), 0);
+  const nominal = cs.reduce((s, c) => s + c.plan.size, 0);
+  const alive = cs.filter(c => !c.m.isBlown);
+  const cushion = cs.reduce((s, c) => s + c.m.cushion, 0);
+  const funded = cs.filter(c => c.m.phase === 'funded');
+  const locked = funded.filter(c => c.m.isLocked && !c.m.isBlown).length;
+  const netFlow = appState.cumulativePayouts - appState.totalFeesSpent;
+
+  $('kpi-total-equity').textContent = signed(total);
+  $('kpi-equity-delta').textContent = `Sum of balance minus starting balance · ${money(nominal)} nominal account size is the firms' capital, not yours`;
+  $('kpi-equity-delta').className = `kpi-delta ${total >= 0 ? 'positive' : 'negative'}`;
+  $('kpi-total-cushion').textContent = `${money(cushion)}`;
+  $('kpi-cushion-delta').textContent = alive.length ? `Avg ${money(cushion / alive.length)} across ${alive.length} active of ${appState.accounts.length}` : 'No active accounts';
+  $('kpi-cushion-delta').className = `kpi-delta ${alive.length === appState.accounts.length && alive.length > 0 ? 'positive' : 'warning'}`;
+  $('kpi-locked-count').textContent = `${locked} / ${funded.length}`;
+  $('kpi-locked-delta').textContent = funded.length ? `${funded.length - locked} funded still chased, static or blown` : 'No funded accounts yet';
+  $('kpi-locked-delta').className = 'kpi-delta cyan';
+  $('kpi-cum-payouts').textContent = `${money(appState.cumulativePayouts)}`;
+  $('kpi-payouts-delta').textContent = `Net cashflow: ${signed(netFlow)} (Fees: ${money(appState.totalFeesSpent)} · gross paid ${money(appState.cumulativeGross)})`;
+  $('kpi-payouts-delta').className = `kpi-delta ${netFlow >= 0 ? 'positive' : 'warning'}`;
+
+  const day = WEEKDAYS[appState.activeDayIndex];
+  const atk = acctById(todayAttackId());
+  const c = atk ? ctx(atk) : null;
+  $('kpi-attack-label').textContent = `${day} Attack Risk / Trade (c/k)`;
+  if (!c) { $('kpi-attack-cap').textContent = '—'; $('kpi-attack-today').textContent = `No attack account set for ${day}`; $('kpi-attack-today').className = 'kpi-delta warning'; }
+  else if (!c.m) { $('kpi-attack-cap').textContent = '—'; $('kpi-attack-today').textContent = `${c.acct.name}: rules unavailable`; $('kpi-attack-today').className = 'kpi-delta negative'; }
+  else {
+    $('kpi-attack-cap').textContent = `${money(c.m.riskPerTrade)}`;
+    $('kpi-attack-today').textContent = c.m.isBlown ? `${c.acct.name} is blown: reassign today's attack`
+      : (c.m.dllHit ? `${c.acct.name}: daily loss limit reached` : `${c.acct.name} · k=${appState.kFactor} · method day stop at half cushion: ${money(c.m.cushion * E.METHOD.ATTACK_DAY_STOP_FRACTION)}`);
+    $('kpi-attack-today').className = `kpi-delta ${c.m.isBlown || c.m.dllHit ? 'negative' : 'cyan'}`;
+  }
+}
+
+function regimeChip(m) {
+  if (m.isBlown) return `<span class="status-chip chip-error">BLOWN</span>`;
+  if (m.isStatic) return `<span class="status-chip chip-cyan">STATIC</span>`;
+  return m.isLocked ? `<span class="status-chip chip-sage">LOCKED</span>` : `<span class="status-chip chip-amber">${m.drawdownType === 'intraday_trailing' ? 'INTRADAY TRAIL' : 'CHASED'}</span>`;
+}
+function dayPnlHtml(m) {
+  const q = m.phase === 'funded' && m.minDays > 0 && m.dayPnl >= m.minDayProfit;
+  const color = m.dayPnl > 0 ? 'var(--tertiary)' : (m.dayPnl < 0 ? 'var(--error)' : 'var(--on-surface)');
+  return `Today: <span class="mono-num" style="color:${color};">${signed(m.dayPnl)}</span>${q ? ` · qualifies (≥ ${money(m.minDayProfit)})` : ''}`;
+}
+function lineCellHtml(m) { return `<div class="mono-num">${money(m.lossLine)}</div><div style="margin-top:4px;">${regimeChip(m)}</div>`; }
+function cushionCellHtml(c) {
+  const amount = E.rulesFor(c.plan, c.acct).drawdown.amount;
+  return `<div class="mono-num" style="font-weight:600;">${money(c.m.cushion)}</div><div class="acct-sub">${((c.m.cushion / amount) * 100).toFixed(0)}% of max drawdown</div>`;
+}
+function riskCellHtml(c) {
+  const m = c.m, isAttack = c.acct.id === todayAttackId();
+  const dll = m.dllAmount !== null ? `<div class="acct-sub">Daily limit ${money(m.dllAmount)} · ${money(m.dllRoom)} left</div>` : '';
+  if (m.isBlown) return `<div class="mono-num" style="font-weight:600;">$0</div><div class="acct-sub">No position</div>`;
+  if (m.dllHit) return `<div class="mono-num" style="font-weight:600;">$0</div><div style="margin-top:4px;"><span class="status-chip chip-error">Daily loss limit reached</span></div>${dll}`;
+  if (isAttack) return `<div class="mono-num" style="font-weight:600; color:var(--primary);">${money(m.riskPerTrade)}</div><div class="acct-sub">Full Attack</div>${dll}`;
+  const carry = E.carrySize(m.cushion, appState.kFactor, stopPts(), m.minDayProfit, m.maxContracts);
+  const need = m.phase === 'funded' && m.minDays > 0 && !carry.reachesMinimum;
+  const warn = need ? `<div style="margin-top:4px;"><span class="status-chip chip-amber" title="At a ${stopPts()}-point stop, ${carry.contracts} MNQ makes ${money(carry.bestCase)} at 1.5R">Short of ${money(m.minDayProfit)} at 1.5R</span></div>` : '';
+  return `<div class="mono-num" style="font-weight:600;">${money(Math.min(carry.risk, m.riskPerTrade))}</div><div class="acct-sub">Carry: ${carry.contracts} MNQ @ ${stopPts()} pts</div>${warn}${dll}`;
+}
+function statusCellHtml(m) {
+  return `<div><span class="status-chip ${m.eligibilityClass}">${esc(m.eligibilityLabel)}</span></div><div class="acct-sub" style="margin-top:4px;">${esc(m.eligibilityNote)}</div>`;
+}
+function rulesChip(c) {
+  if (!c.status.usable) return `<span class="status-chip chip-error">Rules unavailable</span>`;
+  if (c.status.confirmed) return c.status.stale ? `<span class="status-chip chip-amber" title="Fetched ${c.status.age} days ago">Rules ${c.status.age}d old</span>` : '';
+  return `<span class="status-chip chip-amber">${c.status.everConfirmed ? 'Rules changed' : 'Rules unconfirmed'}</span>`;
+}
+
+function renderAccountsTable() {
+  const tbody = $('accounts-tbody');
+  if (appState.accounts.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8"><div class="well acct-sub">No accounts yet. Add your first account or challenge below.</div></td></tr>`;
+    return;
+  }
+  const day = WEEKDAYS[appState.activeDayIndex];
+  tbody.innerHTML = appState.accounts.map(acct => {
+    const c = ctx(acct), id = acct.id, isAttack = id === todayAttackId();
+    const removeBtn = `<button type="button" class="btn btn-sm" data-armed="false" onclick="removeAccount('${id}', this)">Remove</button>`;
+    const entry = c.entry;
+    const planLabel = entry && entry.plan ? `${esc(entry.plan.firm)} · ${esc(entry.plan.plan)} ${esc(fmt(entry.plan.size / 1000))}K` : esc(acct.planId);
+
+    if (!c.m) {
+      return `<tr data-acct="${id}">
+        <td><div class="acct-id-cell"><div class="acct-name-row"><span class="acct-name">${esc(acct.name)}</span></div><span class="acct-sub">${planLabel}</span></div></td>
+        <td colspan="6"><div class="inline-notice notice-error">No numbers are shown for this account because its rules cannot be used: ${esc(c.status.reason)}</div></td>
+        <td class="num"><div class="action-stack">${removeBtn}</div></td></tr>`;
+    }
+    const m = c.m, plan = c.plan, R = E.rulesFor(plan, acct), dd = R.drawdown;
+    const roleChip = isAttack ? `<span class="status-chip chip-cyan">${day}: ATTACK</span>` : `<span class="status-chip chip-muted">${day}: CARRY</span>`;
+    const phaseChip = m.phase === 'eval' ? `<span class="status-chip chip-cyan">EVALUATION</span>` : '';
+
+    let daysCell;
+    if (m.phase === 'eval') {
+      const pct = clamp((acct.balance - R.start) / R.evalTarget * 100, 0, 100);
+      daysCell = `<div class="acct-sub">Target ${money(m.evalTarget)}</div><div class="acct-sub">${pct.toFixed(0)}% of the way${m.consistencyRatio !== null && R.evalConsistencyPct !== null ? ` · best day ${Math.round(m.consistencyRatio)}% (limit ${R.evalConsistencyPct}%)` : ''}</div>`;
+    } else if (m.minDays === 0) {
+      daysCell = `<div class="acct-sub">No qualifying-day rule</div>${R.payout.consistencyPct !== null ? `<div class="acct-sub">Best day ${m.consistencyRatio === null ? 'n/a' : Math.round(m.consistencyRatio) + '%'} of cycle profit (limit ${R.payout.consistencyPct}%)</div>` : ''}`;
+    } else {
+      let pips = '';
+      for (let d = 1; d <= m.minDays; d++) pips += `<button type="button" class="day-pip ${acct.activeDays >= d ? 'filled' : ''}" aria-label="${esc(acct.name)} toggle day ${d}" onclick="setActiveDayCount('${id}', ${d})">${d}</button>`;
+      daysCell = `<div class="days-wrap"><div class="days-bar">${pips}</div><div class="days-meta"><span>${acct.activeDays} / ${m.minDays} days ≥ ${money(m.minDayProfit)}</span><span>${acct.activeDays >= m.minDays ? 'Met' : (m.minDays - acct.activeDays) + ' left'}</span></div></div>${R.payout.consistencyPct !== null ? `<div class="acct-sub">Best day ${m.consistencyRatio === null ? 'n/a' : Math.round(m.consistencyRatio) + '%'} of cycle profit (limit ${R.payout.consistencyStrict ? 'under ' : ''}${R.payout.consistencyPct}%)</div>` : ''}`;
+    }
+
+    const withdrawBtn = m.canWithdraw ? `<button type="button" class="btn btn-sm btn-primary" onclick="recordPayout('${id}')">Withdraw ${money(m.potentialPayout)}</button>` : '';
+    const passBtn = m.phase === 'eval' && !m.isBlown ? `<button type="button" class="btn btn-sm ${m.evalPassed ? 'btn-primary' : ''}" data-armed="false" onclick="markPassed('${id}', this)">Mark Passed</button>` : '';
+    const closeBtn = m.isBlown ? '' : (acct.closedToday
+      ? `<button type="button" class="btn btn-sm" disabled title="Already closed for this session. Close Session (All) starts the next one.">Closed ✓</button>`
+      : `<button type="button" class="btn btn-sm" title="Record today's end-of-day balance for this account" onclick="closeAccountDay('${id}')">Close Day</button>`);
+    const replaceBtn = `<button type="button" class="btn btn-sm ${m.isBlown ? 'btn-primary' : ''}" data-armed="false" onclick="replaceAccount('${id}', this)">Replace (${money(acct.fee)})</button>`;
+
+    const maxPay = R.payout && R.payout.maxPayouts !== null ? ` / ${R.payout.maxPayouts}` : '';
+    const sessionText = m.phase === 'funded' && m.inFirstCycle && appState.deadlineSessions > 0 ? `Session ${acct.sessions} / ${appState.deadlineSessions}` : `Session ${acct.sessions}`;
+    const chips = [
+      m.pastDeadline ? `<span class="status-chip chip-error">Past ${appState.deadlineSessions}-session deadline</span>` : '',
+      acct.lineEdited ? `<span class="status-chip chip-amber" title="The peak or payout lock of this account was lowered by hand, so its loss line is not purely from recorded balances.">Line edited by hand</span>` : '',
+      rulesChip(c)
+    ].filter(Boolean).map(x => `<div style="margin-top:4px;">${x}</div>`).join('');
+
+    const confirmBox = pendingEdit && pendingEdit.id === id
+      ? `<div class="inline-notice notice-amber confirm-box">${esc(pendingEdit.message)}
+           <span class="confirm-actions"><button type="button" class="btn btn-sm btn-danger-armed" onclick="confirmPendingEdit()">Confirm</button><button type="button" class="btn btn-sm" onclick="cancelPendingEdit()">Cancel</button></span></div>` : '';
+
+    const lo = Math.round((R.start - dd.amount * 1.25) / 50) * 50;
+    const hi = Math.round((Math.max(m.target || R.start, R.start + dd.amount * 2) + dd.amount * 2) / 50) * 50;
+    const peakLabel = dd.type === 'intraday_trailing' ? 'Peak balance' : 'Peak close';
+    const peakTitle = dd.type === 'intraday_trailing'
+      ? 'Highest balance the account has reached, including during open trades. The loss line trails this.'
+      : 'Highest end-of-day balance so far. The loss line trails this, not the live balance.';
+    const peakField = dd.type === 'static' ? '' : `<label class="acct-sub">${peakLabel}
+        <input type="number" class="balance-input close-input peak-input" aria-label="${esc(acct.name)} peak" title="${peakTitle}" step="50" value="${acct.peak}" onchange="setPeak('${id}', this.value)"></label>`;
+    const fundedFields = m.phase !== 'funded' ? '' : `
+        <label class="acct-sub">Payouts taken
+          <input type="number" class="balance-input close-input payout-input" aria-label="${esc(acct.name)} payouts taken" min="0" step="1" value="${acct.payoutCount}" onchange="setPayoutCount('${id}', this.value)"></label>
+        <label class="acct-sub" title="Balance at the start of the current payout cycle (after the last payout). Cycle profit and consistency are measured from it.">Cycle start
+          <input type="number" class="balance-input close-input" aria-label="${esc(acct.name)} cycle start" step="50" value="${acct.cycleStart}" onchange="setField('${id}', 'cycleStart', this.value)"></label>
+        <label class="acct-sub" title="Method-derived payout target. Leave empty to use the derived value of ${money(m.derivedTarget)}.">Payout target
+          <input type="number" class="balance-input close-input" aria-label="${esc(acct.name)} payout target" step="50" placeholder="${m.derivedTarget}" value="${acct.targetOverride === null || acct.targetOverride === undefined ? '' : acct.targetOverride}" onchange="setField('${id}', 'targetOverride', this.value)"></label>`;
+    const details = `<details class="row-details" ${openDetails.has(id) ? 'open' : ''} ontoggle="toggleDetails('${id}', this.open)">
+        <summary class="acct-sub">Recorded state</summary>
+        <div class="close-row">
+          ${peakField}
+          <label class="acct-sub">Last close
+            <input type="number" class="balance-input close-input" aria-label="${esc(acct.name)} last close" title="Yesterday's end-of-day balance. Today's result is measured from it." step="50" value="${acct.lastClose}" onchange="setLastClose('${id}', this.value)"></label>
+          <label class="acct-sub" title="Largest single-day profit in the current cycle. Used by consistency rules.">Best day
+            <input type="number" class="balance-input close-input" aria-label="${esc(acct.name)} best day" min="0" step="10" value="${acct.cycleBestDay}" onchange="setField('${id}', 'cycleBestDay', this.value)"></label>
+          ${fundedFields}
+          <label class="acct-sub">Fee
+            <input type="number" class="balance-input close-input" aria-label="${esc(acct.name)} fee" min="0" step="1" value="${acct.fee}" onchange="setField('${id}', 'fee', this.value)"></label>
+        </div></details>`;
+
+    return `<tr class="${isAttack ? 'is-attack-today' : ''}" data-acct="${id}">
+      <td data-label="Account"><div class="acct-id-cell">
+        <div class="acct-name-row"><span class="acct-name">${esc(acct.name)}</span>${roleChip}${phaseChip}</div>
+        <span class="acct-sub">${planLabel}</span>
+        <span class="acct-sub">${m.phase === 'funded' ? `Payouts: ${acct.payoutCount}${maxPay} · ` : ''}${sessionText}</span>
+        ${chips}</div></td>
+      <td data-label="Live balance &amp; recorded state"><div class="balance-control">
+        <div class="balance-input-row">
+          <input type="number" class="balance-input" aria-label="${esc(acct.name)} balance" title="Live balance" step="50" value="${acct.balance}" onchange="setBalanceFromNumber('${id}', this.value)">
+          <span class="acct-sub daypnl">${dayPnlHtml(m)}</span>
+        </div>
+        <input type="range" aria-label="${esc(acct.name)} balance slider" min="${lo}" max="${hi}" step="50" value="${clamp(acct.balance, lo, hi)}" oninput="setBalanceFromSlider('${id}', this.value)">
+        ${details}${confirmBox}</div></td>
+      <td class="num" data-label="Loss line">${lineCellHtml(m)}</td>
+      <td class="num" data-label="Cushion (c)">${cushionCellHtml(c)}</td>
+      <td class="num" data-label="Risk / trade">${riskCellHtml(c)}</td>
+      <td data-label="Qualifying days">${daysCell}</td>
+      <td data-label="Status">${statusCellHtml(m)}</td>
+      <td class="num" data-label="Actions"><div class="action-stack">
+        <button type="button" class="btn btn-sm" onclick="loadAccountIntoCalc('${id}')">Size</button>
+        ${closeBtn}${withdrawBtn}${passBtn}${replaceBtn}${removeBtn}</div></td></tr>`;
+  }).join('');
+}
+
+function updateRowReadouts(id) {
+  const row = document.querySelector(`#accounts-tbody tr[data-acct="${id}"]`);
+  const acct = acctById(id);
+  if (!row || !acct) return;
+  const c = ctx(acct);
+  if (!c.m) return;
+  const pnl = row.querySelector('.daypnl'); if (pnl) pnl.innerHTML = dayPnlHtml(c.m);
+  const peak = row.querySelector('input.peak-input'); if (peak) peak.value = acct.peak;
+  row.cells[2].innerHTML = lineCellHtml(c.m);
+  row.cells[3].innerHTML = cushionCellHtml(c);
+  row.cells[4].innerHTML = riskCellHtml(c);
+  row.cells[6].innerHTML = statusCellHtml(c.m);
+}
+
+function renderAddForm() {
+  const sel = $('add-plan');
+  const keep = sel.value;
+  const usable = PLAN_LIST.filter(p => p.errors.length === 0);
+  sel.innerHTML = usable.length
+    ? usable.map(p => `<option value="${esc(p.id)}">${esc(p.plan.firm)} · ${esc(p.plan.plan)} ${esc(fmt(p.plan.size / 1000))}K</option>`).join('')
+    : `<option value="">No usable plans in the rules file</option>`;
+  if (usable.some(p => p.id === keep)) sel.value = keep;
+  onAddPlanChange();
+}
+function onAddPlanChange() {
+  const entry = planEntry($('add-plan').value);
+  const phase = $('add-phase'), hint = $('add-hint'), fee = $('add-fee');
+  if (!entry) { hint.textContent = ''; return; }
+  const hasEval = !!entry.plan.evaluation;
+  phase.querySelector('option[value="eval"]').disabled = !hasEval;
+  if (!hasEval) phase.value = 'funded';
+  if (fee.value === '' && entry.plan.price !== null) fee.value = entry.plan.price;
+  hint.textContent = (hasEval ? '' : 'The rules file has no evaluation rules for this plan, so it can only be added as a funded account. ')
+    + (entry.plan.price === null ? 'No price was fetched for this plan: enter the fee you paid.' : '');
+}
+
+function scaleFor(c) {
+  const dd = E.rulesFor(c.plan, c.acct).drawdown;
+  const lo = c.m.start - dd.amount;
+  const hi = Math.max(c.m.target || 0, c.m.start + dd.amount * 2, c.acct.balance) + dd.amount * 0.6;
+  return { lo: lo, hi: hi, pct: v => ((clamp(v, lo, hi) - lo) / (hi - lo)) * 100 };
+}
+function renderMilestones() {
+  const box = $('milestone-list');
+  const cs = usableCtxs();
+  if (!cs.length) { box.innerHTML = `<div class="well acct-sub">Nothing to show yet.</div>`; return; }
+  box.innerHTML = cs.map(c => {
+    const m = c.m, a = c.acct, R = E.rulesFor(c.plan, a), dd = R.drawdown, sc = scaleFor(c);
+    const lossPct = sc.pct(m.lossLine), balPct = sc.pct(a.balance);
+    const fillClass = m.isBlown ? 'track-fill-warn' : (m.isLocked ? 'track-fill-locked' : 'track-fill-chased');
+    const lockLevel = dd.type !== 'static' && dd.lockAtPeak !== null && dd.lockAtPeak !== undefined ? dd.lockAtPeak : (R.payout && R.payout.buffer > 0 ? R.start + R.payout.buffer : null);
+    const lockMarker = lockLevel === null ? '' : `<div class="marker-line marker-lock" style="left:${sc.pct(lockLevel).toFixed(2)}%;" title="${money(lockLevel)} lock trigger / buffer"></div>`;
+    const lockLbl = lockLevel === null ? '' : `<span class="track-lbl" style="left:${sc.pct(lockLevel).toFixed(2)}%; color:var(--tertiary);">${money(lockLevel)}</span>`;
+    const top = m.isBlown ? `At or below the ${money(m.lossLine)} line`
+      : m.isStatic ? `Static line @ ${money(m.lossLine)}`
+      : m.isLocked ? `Line locked @ ${money(m.lossLine)}`
+      : `Peak ${money(Math.max(0, dd.lockAtPeak !== null && dd.lockAtPeak !== undefined ? dd.lockAtPeak - a.peak : 0))} below the lock${dd.lockAtPeak === null || dd.lockAtPeak === undefined ? ' (never locks)' : ''}`;
+    const bottom = m.isBlown ? 'Account needs replacing'
+      : a.balance >= m.target ? `${m.phase === 'eval' ? 'Evaluation target' : 'Payout target'} reached (${money(a.balance - m.target)} above)`
+      : `${money(m.target - a.balance)} to the ${money(m.target)} ${m.phase === 'eval' ? 'evaluation target' : 'payout target'}`;
+    return `<div class="milestone-row">
+      <div class="milestone-meta">
+        <div class="acct-name">${esc(a.name)} · <span class="mono-num">${money(a.balance)}</span></div>
+        <div class="acct-sub">Cushion: ${money(m.cushion)} · Line: ${money(m.lossLine)}${m.isStatic ? '' : ` · Peak: ${money(a.peak)}`}</div>
+      </div>
+      <div class="track-canvas">
+        <div class="track-rail">
+          <div class="track-cushion-fill ${fillClass}" style="left:${Math.min(lossPct, balPct).toFixed(2)}%; width:${Math.max(0, balPct - lossPct).toFixed(2)}%;"></div>
+          <div class="marker-line marker-start" style="left:${sc.pct(m.start).toFixed(2)}%;" title="${money(m.start)} start"></div>
+          ${lockMarker}
+          <div class="marker-line marker-payout" style="left:${sc.pct(m.target).toFixed(2)}%;" title="${money(m.target)} target"></div>
+          <div class="marker-line marker-loss" style="left:${lossPct.toFixed(2)}%;" title="Loss line: ${money(m.lossLine)}"></div>
+          <div class="marker-bal" style="left:${balPct.toFixed(2)}%;" title="${money(a.balance)}"></div>
+        </div>
+        <div class="track-labels">
+          <span class="track-lbl" style="left:0%; transform:none;">${money(sc.lo)}</span>
+          <span class="track-lbl" style="left:${sc.pct(m.start).toFixed(2)}%;">${money(m.start)}</span>
+          ${lockLbl}
+          <span class="track-lbl" style="left:${sc.pct(m.target).toFixed(2)}%; color:var(--warning);">${money(m.target)}</span>
+        </div>
+      </div>
+      <div class="milestone-readout">
+        <span class="mono-num" style="font-size:var(--label-size); color:${m.isLocked ? 'var(--tertiary)' : 'var(--on-surface)'};">${top}</span>
+        <span class="acct-sub">${bottom}</span>
+      </div></div>`;
+  }).join('');
+}
+
+function renderRotationMatrix() {
+  const head = $('rotation-thead-row'), body = $('rotation-tbody'), summary = $('rotation-summary'), warn = $('rotation-warning');
+  head.innerHTML = `<th>Account</th>` + WEEKDAYS.map((d, i) => `<th><button type="button" class="day-header-btn ${i === appState.activeDayIndex ? 'active-day' : ''}" onclick="selectActiveWeekday(${i})">${d}${i === appState.activeDayIndex ? ' •' : ''}</button></th>`).join('');
+  if (!appState.accounts.length) { body.innerHTML = ''; summary.innerHTML = ''; warn.innerHTML = `<div class="inline-notice notice-cyan">Add accounts to build a rotation.</div>`; return; }
+  const cs = appState.accounts.map(ctx);
+  body.innerHTML = cs.map(c => {
+    const a = c.acct, m = c.m;
+    const carry = m ? E.carrySize(m.cushion, appState.kFactor, stopPts(), m.minDayProfit, m.maxContracts) : null;
+    const n = appState.rotation.filter(r => r === a.id).length;
+    const cells = WEEKDAYS.map((d, i) => {
+      const isAttack = appState.rotation[i] === a.id;
+      const sub = !m ? 'No rules' : (m.isBlown ? 'Blown' : (isAttack ? `${money(m.riskPerTrade)}` : `${carry.contracts} MNQ`));
+      return `<td><button type="button" class="matrix-cell-btn ${isAttack ? 'mode-attack' : ''} ${i === appState.activeDayIndex ? 'is-active-col' : ''}" aria-pressed="${isAttack}" aria-label="${esc(a.name)} ${d} ${isAttack ? 'Attack' : 'Carry'}" onclick="assignAttackAccount(${i}, '${a.id}')"><span>${isAttack ? 'ATTACK' : 'Carry'}</span><span class="matrix-sub">${sub}</span></button></td>`;
+    }).join('');
+    return `<tr><td><div class="acct-name" style="font-size:var(--body-size);">${esc(a.name)}</div><div class="acct-sub">${n}d Attack / ${5 - n}d Carry</div></td>${cells}</tr>`;
+  }).join('');
+
+  const day = WEEKDAYS[appState.activeDayIndex];
+  const atk = cs.find(c => c.acct.id === todayAttackId());
+  const carryNames = cs.filter(c => c.acct.id !== todayAttackId() && c.m && !c.m.isBlown).map(c => c.acct.name);
+  summary.innerHTML = `
+    <div class="well"><div class="data-label">${day} Primary Attack</div>
+      <div class="mono-num" style="font-weight:600; color:var(--primary); margin-top:4px;">${atk ? `${esc(atk.acct.name)} · ${atk.m ? '$' + fmt(atk.m.riskPerTrade) + ' / trade' : 'rules unavailable'}` : 'None set'}</div></div>
+    <div class="well"><div class="data-label">${day} Carry Cohort (${carryNames.length})</div>
+      <div class="acct-sub" style="margin-top:4px; color:var(--on-surface);">${esc(carryNames.join(', ') || 'none')}</div></div>`;
+
+  const unset = WEEKDAYS.filter((_, i) => !acctById(appState.rotation[i]));
+  const blownDays = WEEKDAYS.filter((_, i) => { const c = cs.find(x => x.acct.id === appState.rotation[i]); return c && (!c.m || c.m.isBlown); });
+  const never = cs.filter(c => !appState.rotation.includes(c.acct.id)).map(c => c.acct.name);
+  if (blownDays.length) warn.innerHTML = `<div class="inline-notice notice-error">A blown or unusable account is the Attack on: ${blownDays.join(', ')}.</div>`;
+  else if (unset.length) warn.innerHTML = `<div class="inline-notice notice-amber">No Attack account set on: ${unset.join(', ')}.</div>`;
+  else if (never.length) warn.innerHTML = `<div class="inline-notice notice-amber">No Attack day this week for: ${esc(never.join(', '))}.</div>`;
+  else warn.innerHTML = `<div class="inline-notice notice-cyan">One attack account per day: the worst session hits only one account's cushion.</div>`;
+}
+
+function renderCalculator() {
+  const sel = $('calc-account-select');
+  sel.innerHTML = appState.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('') + `<option value="custom">Custom Cushion</option>`;
+  if (appState.calcAccount !== 'custom' && !acctById(appState.calcAccount)) appState.calcAccount = 'custom';
+  sel.value = appState.calcAccount;
+  $('calc-mode-select').value = appState.calcMode;
+
+  let cushion = appState.calcCustomCushion, isCarry = appState.calcMode === 'carry', label = 'Custom cushion';
+  let maxContracts = null, minDayProfit = 0, budgetCap = null, blocked = '';
+  if (appState.calcAccount !== 'custom') {
+    const c = ctx(acctById(appState.calcAccount));
+    if (!c.m) { blocked = `No size is shown because this account's rules cannot be used.`; cushion = 0; }
+    else {
+      cushion = c.m.cushion; maxContracts = c.m.maxContracts; minDayProfit = c.m.phase === 'funded' && c.m.minDays > 0 ? c.m.minDayProfit : 0;
+      const isAttack = todayAttackId() === c.acct.id;
+      if (appState.calcMode === 'auto') isCarry = !isAttack;
+      label = `${c.acct.name} (${WEEKDAYS[appState.activeDayIndex]}: ${isAttack ? 'Attack' : 'Carry'})`;
+      if (c.m.dllHit) blocked = 'Daily loss limit reached: no further position today.';
+      else if (c.m.dllRoom !== null) budgetCap = c.m.dllRoom;
+    }
+  }
+  $('calc-cushion-slider').value = clamp(cushion, 0, 8000);
+  $('calc-cushion-num').value = Math.round(cushion);
+  $('calc-stop-slider').value = clamp(appState.calcStopPoints, 4, 80);
+  $('calc-stop-num').value = appState.calcStopPoints;
+
+  const pts = stopPts();
+  let rawBudget = blocked ? 0 : Math.floor(cushion / appState.kFactor);
+  if (budgetCap !== null) rawBudget = Math.min(rawBudget, Math.floor(budgetCap));
+  const carry = E.carrySize(blocked ? 0 : cushion, appState.kFactor, pts, minDayProfit, maxContracts);
+  const atk = E.attackSize(rawBudget, pts, maxContracts);
+  const mnq = isCarry ? carry.contracts : atk.mnq, nq = isCarry ? 0 : atk.nq;
+  const hNq = isCarry ? 0 : atk.hybridNq, hMnq = isCarry ? carry.contracts : atk.hybridMnq;
+  const hRisk = hNq * atk.nqCost + hMnq * atk.mnqCost;
+  const budget = isCarry ? carry.risk : rawBudget;
+
+  $('calc-out-mnq').textContent = `${mnq} MNQ`;
+  $('calc-out-mnq-sub').textContent = `Stop cost: ${money(atk.mnqCost)} / micro · Actual: ${money(mnq * atk.mnqCost)}`;
+  $('calc-out-nq').textContent = `${nq} NQ`;
+  $('calc-out-nq-sub').textContent = isCarry ? 'Minis not used in Carry mode' : `Stop cost: ${money(atk.nqCost)} / mini`;
+  $('calc-out-budget').textContent = `${money(budget)}`;
+  $('calc-out-budget-sub').textContent = `${isCarry ? 'Carry' : 'k = ' + appState.kFactor} · ${cushion > 0 ? (budget / cushion * 100).toFixed(1) : '0.0'}% of cushion${budgetCap !== null && !isCarry ? ' · within daily limit' : ''}`;
+  $('calc-out-hybrid').textContent = hNq > 0 && hMnq > 0 ? `${hNq} NQ + ${hMnq} MNQ` : (hNq > 0 ? `${hNq} NQ` : `${hMnq} MNQ`);
+  $('calc-out-hybrid-sub').textContent = `${label} · Actual risk: ${money(hRisk)} · before commissions`;
+
+  const base = hRisk > 0 ? hRisk : mnq * atk.mnqCost;
+  $('calc-targets').innerHTML = [1.0, 1.3, 1.5].map(r => `<div class="target-pill"><div class="data-label">${r.toFixed(1)}R Target</div><div class="mono-num" style="color:var(--tertiary); font-weight:600;">+${money(base * r)}</div><div class="acct-sub">+${Math.round(pts * r)} pts</div></div>`).join('');
+
+  const note = $('calc-notice');
+  const limitText = maxContracts ? ` ${maxContracts.tiered ? 'Limit at this account\'s current scaling level' : 'Plan limit'}: ${maxContracts.minis} minis or ${maxContracts.micros} micros.` : ' No contract limit is in the rules file for this plan.';
+  if (blocked) note.innerHTML = `<div class="inline-notice notice-error">${esc(blocked)}</div>`;
+  else if (cushion <= 0) note.innerHTML = `<div class="inline-notice notice-error">Zero cushion: no position. The account is at or below its loss line.</div>`;
+  else if (!isCarry && rawBudget < atk.mnqCost) note.innerHTML = `<div class="inline-notice notice-amber">Risk budget (${money(rawBudget)}) is below one MNQ stop (${money(atk.mnqCost)}). No position fits at this stop.</div>`;
+  else if (isCarry && minDayProfit > 0 && !carry.reachesMinimum) note.innerHTML = `<div class="inline-notice notice-amber">Carry size ${carry.contracts} MNQ at a ${pts}-point stop makes ${money(carry.bestCase)} at 1.5R, below this plan's ${money(minDayProfit)} qualifying day.</div>`;
+  else if (!isCarry && atk.capped) note.innerHTML = `<div class="inline-notice notice-amber">Size reduced to the plan's contract limit; the full risk budget cannot be used at this stop.${esc(limitText)}</div>`;
+  else note.innerHTML = `<div class="inline-notice notice-cyan">${isCarry ? `Carry Mode: at most ${E.METHOD.CARRY_MAX_MICROS} micros (method).` : `Attack Mode: the method's day stop is target hit or 50% of cushion (${money(cushion * 0.5)}) spent.`}${esc(limitText)}</div>`;
+}
+
+/* ---------- rules panel ---------- */
+function ruleRows(plan) {
+  const f = plan.funded, dd = f.drawdown, p = f.payout, rows = [];
+  const ddText = d => `${d.type.replace(/_/g, ' ')}, ${money(d.amount)}` + (d.type === 'static' ? '' : (d.lockedLine === null || d.lockedLine === undefined ? ', never locks' : `, locks at ${money(d.lockedLine)} once the peak reaches ${money(d.lockAtPeak)}`)) + (d.lockOnPayout ? '; also locks on the first payout' : '');
+  rows.push(['Drawdown (funded)', ddText(dd), 'funded.drawdown']);
+  const tierText = (tiers, fn) => tiers.map((t, i) => `${fn(t)} from ${money(t.fromProfit)} profit`).join('; ');
+  rows.push(['Starting balance', `${money(E.startBalance(plan, 'funded'))} funded` + (plan.evaluation ? `, ${money(E.startBalance(plan, 'eval'))} evaluation` : ''), 'funded.drawdown']);
+  rows.push(['Daily loss limit', f.dailyLossLimit.tiers ? `by scaling level (previous close): ${tierText(f.dailyLossLimit.tiers, t => money(t.amount))}` : f.dailyLossLimit.amount === null ? `${f.dailyLossLimit.kind}; no amount applied` : `${money(f.dailyLossLimit.amount)} (${f.dailyLossLimit.kind})` + (f.dailyLossLimit.scaleAfterLockPct ? `, then ${f.dailyLossLimit.scaleAfterLockPct}% of the highest end-of-day profit once past the lock` : ''), 'funded.dailyLossLimit']);
+  rows.push(['Contract limit', f.maxContracts ? `${f.maxContracts.minis} minis or ${f.maxContracts.micros} micros` + (f.maxContracts.tiers ? `; by scaling level (previous close): ${tierText(f.maxContracts.tiers, t => t.minis + ' minis / ' + t.micros + ' micros')}` : '') : 'none in the rules file', 'funded.maxContracts']);
+  rows.push(['Payout amount', `${Math.round(p.profitShare * 100)}% of the balance above ${money(E.startBalance(plan, 'funded') + p.buffer)}, minimum ${money(p.min)}, cap ${p.caps.map(c => '$' + fmt(c)).join(' / ')}${p.caps.length > 1 ? ' by payout number' : ''}`, 'funded.payout']);
+  rows.push(['Payout conditions', [p.minDays > 0 ? `${p.minDays} days of at least ${money(p.minDayProfit)}` : 'no qualifying-day rule', p.minCycleProfit > 0 ? `profit since the last payout at least $${p.minCycleProfit}` : '', p.consistencyPct !== null ? `best day ${p.consistencyStrict ? 'under' : 'at most'} ${p.consistencyPct}% of cycle profit` : 'no consistency rule', p.maxPayouts !== null ? `maximum ${p.maxPayouts} payouts` : 'no payout limit'].filter(Boolean).join('; '), 'funded.payout']);
+  rows.push(['Split to trader', `${Math.round(p.split * 100)}%`, 'funded.payout']);
+  rows.push(['Evaluation', plan.evaluation ? `target ${money(plan.evaluation.target)}` + (plan.evaluation.consistencyPct ? `, best day at most ${plan.evaluation.consistencyPct}% of profit` : '') + (plan.evaluation.drawdown ? `; drawdown ${ddText(plan.evaluation.drawdown)}` : '; same drawdown as funded') + (plan.evaluation.maxContracts ? `; ${plan.evaluation.maxContracts.minis} minis or ${plan.evaluation.maxContracts.micros} micros` : '') : 'not in the rules file', 'evaluation']);
+  rows.push(['Price', plan.price === null ? 'not fetched' : `${money(plan.price)}`, 'price']);
+  return rows;
+}
+function sourceLink(plan, key) {
+  const s = plan.sources || {};
+  const url = s[key] || s[key.split('.').slice(0, 2).join('.')] || s[key.split('.')[0]];
+  return E.isHttps(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">source</a>` : `<span class="acct-sub">no source</span>`;
+}
+function renderRules() {
+  const box = $('rules-list');
+  const inUse = new Set(appState.accounts.map(a => a.planId));
+  $('rules-summary-line').textContent = `${PLAN_LIST.length} plan(s) in ${RULES_SOURCE}. Rules are as of each plan's fetch date; confirm each against the linked firm pages before relying on it.`;
+  if (!PLAN_LIST.length) { box.innerHTML = `<div class="well acct-sub">No plans loaded.</div>`; return; }
+  box.innerHTML = PLAN_LIST.map((entry, i) => {
+    const plan = entry.plan || {}, st = planStatus(entry);
+    const title = `${esc(plan.firm || '?')} · ${esc(plan.plan || '?')}${typeof plan.size === 'number' ? ' ' + esc(fmt(plan.size / 1000)) + 'K' : ''}`;
+    if (!st.usable) {
+      return `<details class="rule-card"><summary><span class="acct-name">${title}</span> <span class="status-chip chip-error">Not usable</span></summary>
+        <div class="inline-notice notice-error">This plan is not used for any calculation: ${esc(st.reason)}</div></details>`;
+    }
+    const chip = st.confirmed ? `<span class="status-chip chip-sage">Confirmed by you</span>` : `<span class="status-chip chip-amber">${st.everConfirmed ? 'Changed since you confirmed' : 'Unconfirmed'}</span>`;
+    const age = `<span class="status-chip ${st.stale ? 'chip-amber' : 'chip-muted'}">Fetched ${esc(plan.fetchedAt)}${st.age !== null ? ` · ${st.age}d ago` : ''}</span>`;
+    const changes = st.changes.length ? `<div class="inline-notice notice-amber">Changed since you confirmed: ${st.changes.map(ch => `${esc(ch.path)}: ${esc(JSON.stringify(ch.was))} → ${esc(JSON.stringify(ch.now))}`).join('; ')}</div>` : '';
+    const rows = ruleRows(plan).map(r => `<tr><td class="acct-sub">${esc(r[0])}</td><td>${esc(r[1])}</td><td class="num">${sourceLink(plan, r[2])}</td></tr>`).join('');
+    const notes = plan.notModelled.length ? `<div class="data-label" style="margin-top:8px;">Not modelled</div><ul class="note-list">${plan.notModelled.map(n => `<li class="acct-sub">${esc(n)}</li>`).join('')}</ul>` : '';
+    const btn = st.confirmed
+      ? `<button type="button" class="btn btn-sm" onclick="setPlanConfirmed(${i}, false)">Un-confirm</button>`
+      : `<button type="button" class="btn btn-sm btn-primary" onclick="setPlanConfirmed(${i}, true)">I checked these against the sources</button>`;
+    return `<details class="rule-card" ${inUse.has(entry.id) && !st.confirmed ? 'open' : ''}>
+      <summary><span class="acct-name">${title}</span> ${chip} ${age} ${inUse.has(entry.id) ? '<span class="status-chip chip-cyan">In use</span>' : ''}</summary>
+      ${changes}
+      <table class="rule-table"><tbody>${rows}</tbody></table>
+      ${notes}
+      <div class="data-label" style="margin-top:8px;">All source pages</div>
+      <ul class="note-list">${Object.keys(plan.sources).sort().map(k => `<li class="acct-sub">${esc(k)}: ${E.isHttps(plan.sources[k]) ? `<a href="${esc(plan.sources[k])}" target="_blank" rel="noopener noreferrer">${esc(plan.sources[k])}</a>` : 'invalid link'}</li>`).join('')}</ul>
+      <div style="margin-top:8px;">${btn}</div></details>`;
+  }).join('');
+}
+function setPlanConfirmed(i, yes) {
+  const entry = PLAN_LIST[i];
+  if (!entry || entry.errors.length) return;
+  if (yes) appState.confirmed[entry.id] = E.flattenPlan(entry.plan); else delete appState.confirmed[entry.id];
+  renderAll(); persistState();
+}
+function requestText() {
+  const firm = $('req-firm').value.trim(), plan = $('req-plan').value.trim(), size = $('req-size').value.trim();
+  if (!firm) return '';
+  return `Fetch rules for ${firm}${plan ? ', plan "' + plan + '"' : ''}${size ? ', account size ' + size : ''} for the Prop Portfolio Console. Use the firm's official pages only, with a source link for every value.`;
+}
+function renderRequestText() { $('req-text').textContent = requestText() || 'Type a firm name to build the request.'; }
+function copyRequestText() {
+  const text = requestText(), btn = $('req-copy');
+  if (!text) return;
+  const done = ok => { btn.textContent = ok ? 'Copied ✓' : 'Select the text and copy it'; setTimeout(() => { btn.textContent = 'Copy Request'; }, 2500); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); else done(false);
+}
+
+function renderLedger() {
+  const count = t => appState.events.filter(e => e.type === t).length;
+  $('ledger-summary-line').textContent = `${count('payout')} payout(s) · ${count('reset')} replacement(s) · ${count('eval')} failed evaluation(s) · Total fees: ${money(appState.totalFeesSpent)}`;
+  const pass = $('set-pass-rate'), dl = $('set-deadline');
+  if (document.activeElement !== pass) pass.value = appState.passRatePct;
+  if (document.activeElement !== dl) dl.value = appState.deadlineSessions;
+  const fees = [...new Set(appState.accounts.map(a => a.fee).filter(f => f > 0))].sort((a, b) => a - b);
+  const rate = clamp(Number(appState.passRatePct) || 100, 1, 100) / 100;
+  $('cost-readout').textContent = fees.length
+    ? `Expected cost per funded account at a ${appState.passRatePct}% pass rate (fee ÷ pass rate): ` + fees.map(f => `${money(f)} → ${money(f / rate)}`).join(' · ') + '. The pass rate is your assumption, not a firm figure.'
+    : 'Enter the fee you paid on each account to see the expected cost per funded account (fee ÷ pass rate).';
+  const list = $('ledger-list');
+  if (!appState.events.length) { list.innerHTML = `<div class="well acct-sub">No fees, payouts or replacements logged yet.</div>`; return; }
+  const labels = { payout: ['PAYOUT', 'chip-sage'], reset: ['REPLACE', 'chip-error'], eval: ['EVAL FEE', 'chip-error'], fee: ['FEE', 'chip-muted'], pass: ['PASSED', 'chip-cyan'], remove: ['REMOVED', 'chip-muted'] };
+  list.innerHTML = appState.events.slice().reverse().map(ev => {
+    const l = labels[ev.type] || ['NOTE', 'chip-muted'];
+    return `<div class="ledger-row"><div style="display:flex; align-items:center; gap:var(--space-sm);"><span class="status-chip ${l[1]}">${l[0]}</span><span><strong>${esc(ev.accountName)}</strong> — ${esc(ev.detail)}</span></div>
+      <span class="mono-num" style="font-weight:600; color:${ev.amount >= 0 ? 'var(--tertiary)' : 'var(--error)'};">${signed(ev.amount)}</span></div>`;
+  }).join('');
+}
+
+/* ---------- handlers ---------- */
+function logEvent(type, accountName, amount, detail) { appState.events.push({ id: Date.now() + Math.random(), type: type, accountName: accountName, amount: amount, detail: detail }); }
+function commit() { renderAll(); persistState(); }
+function parsed(val) { const n = Number(val); return val !== '' && val !== null && isFinite(n) ? n : null; }
+function usable(id) { const a = acctById(id); if (!a) return null; const c = ctx(a); return c.m ? c : null; }
+
+function setKFactor(k) { appState.kFactor = k; commit(); }
+
+function addAccount() {
+  const entry = planEntry($('add-plan').value);
+  if (!entry || entry.errors.length) return;
+  const phase = $('add-phase').value;
+  const fee = clamp(parsed($('add-fee').value) || 0, 0, 100000);
+  const id = 'a' + appState.nextId++;
+  const name = $('add-name').value.trim().slice(0, 40) || `${entry.plan.plan} #${appState.accounts.filter(a => a.planId === entry.id).length + 1}`;
+  const acct = Object.assign({ id: id, name: name, planId: entry.id, fee: fee }, E.freshAccountState(entry.plan, phase));
+  appState.accounts.push(acct);
+  const free = appState.rotation.findIndex(r => !acctById(r));
+  if (free >= 0) appState.rotation[free] = id;
+  if (appState.calcAccount === 'custom') appState.calcAccount = id;
+  if (fee > 0) { appState.totalFeesSpent += fee; logEvent('fee', name, -fee, `${entry.plan.firm} ${entry.plan.plan} ${fmt(entry.plan.size / 1000)}K added as ${acct.phase === 'eval' ? 'an evaluation' : 'a funded account'}`); }
+  $('add-name').value = '';
+  commit();
+}
+
+function removeAccount(id, btn) {
+  const acct = acctById(id);
+  if (!acct || !armTwoClick(btn, 'Confirm remove', 'Remove')) return;
+  appState.accounts = appState.accounts.filter(a => a.id !== id);
+  appState.rotation = appState.rotation.map(r => (r === id ? null : r));
+  if (appState.calcAccount === id) appState.calcAccount = 'custom';
+  if (pendingEdit && pendingEdit.id === id) pendingEdit = null;
+  openDetails.delete(id);
+  logEvent('remove', acct.name, 0, 'Account removed from the dashboard (fees already logged are kept)');
+  commit();
+}
+
+function setBalanceFromSlider(id, val) {
+  const c = usable(id), v = parsed(val);
+  if (!c || v === null) return;
+  E.applyBalance(c.acct, c.plan, v);
+  const box = document.querySelector(`#accounts-tbody tr[data-acct="${id}"] input.balance-input`);
+  if (box) box.value = v;
+  renderGlobalNotice(); renderKPIs(); renderMilestones(); renderRotationMatrix(); renderCalculator();
+  updateRowReadouts(id);
+  persistState();
+}
+function setBalanceFromNumber(id, val) {
+  const c = usable(id), v = parsed(val);
+  if (c && v !== null) E.applyBalance(c.acct, c.plan, clamp(v, -BAL_LIMIT, BAL_LIMIT));
+  commit();
+}
+
+/* Raising a peak can only raise the line, so it applies at once. Lowering it lowers the line: second click + marker. */
+function setPeak(id, val) {
+  const c = usable(id), v = parsed(val);
+  if (c && v !== null) {
+    const a = c.acct, isIntraday = c.m.drawdownType === 'intraday_trailing';
+    const floor = Math.max(c.m.start, a.lastClose, isIntraday ? a.balance : c.m.start);
+    const target = clamp(Math.max(v, floor), c.m.start, BAL_LIMIT);
+    if (target < a.peak) {
+      const after = E.computeLine(Object.assign({}, a, { peak: target }), c.plan).line;
+      pendingEdit = { id: id, field: 'peak', value: target, message: `Lower the peak from ${money(a.peak)} to ${money(target)}? Loss line moves from ${money(c.m.lossLine)} to ${money(after)}.` };
+    } else { pendingEdit = null; a.peak = target; }
+  }
+  commit();
+}
+function setPayoutCount(id, val) {
+  const c = usable(id), v = parsed(val);
+  if (c && v !== null && c.m.phase === 'funded') {
+    const a = c.acct, max = c.plan.funded.payout.maxPayouts;
+    const target = clamp(Math.round(v), 0, max === null ? 1000 : max);
+    const locksOnPayout = c.plan.funded.drawdown.lockOnPayout;
+    if (target === 0 && locksOnPayout && (a.payoutCount > 0 || a.lockedByPayout)) {
+      const after = E.computeLine(Object.assign({}, a, { payoutCount: 0, lockedByPayout: false }), c.plan).line;
+      pendingEdit = { id: id, field: 'payoutCount', value: 0, message: `Set payouts to 0? That removes the payout lock; the loss line becomes ${money(after)}.` };
+    } else { pendingEdit = null; a.payoutCount = target; if (target > 0) a.lockedByPayout = true; else a.lockedByPayout = false; }
+  }
+  commit();
+}
+function confirmPendingEdit() {
+  if (!pendingEdit) return;
+  const c = usable(pendingEdit.id);
+  if (c && pendingEdit.field === 'peak') { c.acct.peak = Math.max(pendingEdit.value, c.acct.lastClose, c.m.start); c.acct.lineEdited = true; }
+  if (c && pendingEdit.field === 'payoutCount') { c.acct.payoutCount = 0; c.acct.lockedByPayout = false; c.acct.lineEdited = true; }
+  pendingEdit = null;
+  commit();
+}
+function cancelPendingEdit() { pendingEdit = null; renderAll(); }
+
+function setLastClose(id, val) {
+  const c = usable(id), v = parsed(val);
+  if (c && v !== null) { c.acct.lastClose = clamp(v, -BAL_LIMIT, BAL_LIMIT); if (c.acct.lastClose > c.acct.peak) c.acct.peak = c.acct.lastClose; }
+  commit();
+}
+function setField(id, field, val) {
+  const a = acctById(id), v = parsed(val);
+  if (a) {
+    if (field === 'targetOverride') a.targetOverride = v === null ? null : clamp(v, 0, BAL_LIMIT);
+    else if (v !== null && field === 'cycleStart') a.cycleStart = clamp(v, -BAL_LIMIT, BAL_LIMIT);
+    else if (v !== null && field === 'cycleBestDay') a.cycleBestDay = clamp(v, 0, BAL_LIMIT);
+    else if (v !== null && field === 'fee') a.fee = clamp(Math.round(v), 0, 100000);
+  }
+  commit();
+}
+function toggleDetails(id, open) { if (open) openDetails.add(id); else openDetails.delete(id); }
+
+function closeAccountDay(id) { const c = usable(id); if (c) E.applyClose(c.acct, c.plan); commit(); }
+function closeSessionAll() {
+  usableCtxs().forEach(c => E.applyClose(c.acct, c.plan));
+  appState.accounts.forEach(a => { a.closedToday = false; });
+  appState.activeDayIndex = (appState.activeDayIndex + 1) % 5;
+  pendingEdit = null;
+  commit();
+}
+function setActiveDayCount(id, n) { const a = acctById(id); if (a) a.activeDays = a.activeDays === n ? n - 1 : n; commit(); }
+
+function recordPayout(id) {
+  const c = usable(id);
+  if (!c) return;
+  const r = E.applyPayout(c.acct, c.plan, appState.kFactor);
+  if (!r) return;
+  appState.cumulativeGross += r.gross; appState.cumulativePayouts += r.net;
+  logEvent('payout', c.acct.name, r.net, `Payout ${r.cycle}: ${money(r.gross)} gross × ${Math.round(c.plan.funded.payout.split * 100)}% split (${r.atTarget ? 'at method target' : 'before method target'})`);
+  commit();
+}
+
+function armTwoClick(btn, armedText, idleText) {
+  if (!btn) return true;
+  if (btn.dataset.armed === 'true') { btn.dataset.armed = 'false'; btn.textContent = idleText; btn.classList.remove('btn-danger-armed'); return true; }
+  btn.dataset.armed = 'true'; btn.textContent = armedText; btn.classList.add('btn-danger-armed');
+  setTimeout(() => { if (btn.isConnected && btn.dataset.armed === 'true') { btn.dataset.armed = 'false'; btn.textContent = idleText; btn.classList.remove('btn-danger-armed'); } }, 4000);
+  return false;
+}
+
+/* Replacing buys a new evaluation: the account restarts in its evaluation stage when the plan has one. */
+function replaceAccount(id, btn) {
+  const c = usable(id);
+  if (!c || !armTwoClick(btn, 'Confirm replace', `Replace (${money(c.acct.fee)})`)) return;
+  const a = c.acct, m = c.m;
+  const cause = m.isBlown ? `blown at ${money(a.balance)}` : (m.pastDeadline ? `deadline reset at ${money(a.balance)}` : `voluntary at ${money(a.balance)}`);
+  const detail = `Replaced (${cause}) after ${a.sessions} session(s), ${a.payoutCount} payout(s); 1 evaluation bought`;
+  Object.assign(a, E.freshAccountState(c.plan, 'eval'));
+  if (pendingEdit && pendingEdit.id === id) pendingEdit = null;
+  appState.totalFeesSpent += a.fee;
+  logEvent('reset', a.name, -a.fee, detail);
+  commit();
+}
+function markPassed(id, btn) {
+  const c = usable(id);
+  if (!c || c.m.phase !== 'eval') return;
+  if (!c.m.evalPassed && !armTwoClick(btn, 'Target not met: confirm', 'Mark Passed')) return;
+  const a = c.acct, sessions = a.sessions;
+  Object.assign(a, E.freshAccountState(c.plan, 'funded'));
+  logEvent('pass', a.name, 0, `Evaluation passed after ${sessions} session(s); funded account starts at ${money(E.startBalance(c.plan, 'funded'))}`);
+  commit();
+}
+function logFailedEval() {
+  const v = parsed($('failed-fee').value);
+  if (v === null || v <= 0) { $('failed-fee').focus(); return; }
+  const amount = clamp(Math.round(v), 0, 100000);
+  appState.totalFeesSpent += amount;
+  logEvent('eval', 'Portfolio', -amount, 'Failed evaluation attempt');
+  renderKPIs(); renderLedger(); persistState();
+}
+function setAssumption(field, val) {
+  const v = parsed(val);
+  if (v !== null && field === 'passRatePct') appState.passRatePct = clamp(v, 1, 100);
+  if (v !== null && field === 'deadlineSessions') appState.deadlineSessions = clamp(Math.round(v), 0, 500);
+  commit();
+}
+
+function selectActiveWeekday(i) { appState.activeDayIndex = i; commit(); }
+function assignAttackAccount(i, id) { appState.rotation[i] = appState.rotation[i] === id ? null : id; appState.activeDayIndex = i; commit(); }
+function resetDefaultRotation() { appState.rotation = WEEKDAYS.map((_, i) => (appState.accounts.length ? appState.accounts[i % appState.accounts.length].id : null)); commit(); }
+
+function loadAccountIntoCalc(id) {
+  appState.calcAccount = id; appState.calcMode = 'auto';
+  renderCalculator(); persistState();
+  $('calc-account-select').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function onCalcAccountChange(v) { appState.calcAccount = v; renderCalculator(); persistState(); }
+function onCalcModeChange(v) { appState.calcMode = v; renderCalculator(); persistState(); }
+function syncCalcCushionFromSlider(val) {
+  const v = parsed(val); if (v === null) return;
+  appState.calcAccount = 'custom'; appState.calcCustomCushion = v;
+  renderCalculator(); persistState();
+}
+function syncCalcCushionFromNumber(val) {
+  const v = parsed(val); if (v === null) return;
+  appState.calcAccount = 'custom'; appState.calcCustomCushion = clamp(v, 0, 20000);
+  renderCalculator(); persistState();
+}
+function refreshStopDependents() { renderCalculator(); renderAccountsTable(); renderRotationMatrix(); persistState(); }
+function syncCalcStopFromSlider(val) { const v = parsed(val); if (v === null) return; appState.calcStopPoints = v; $('calc-stop-num').value = v; renderCalculator(); renderRotationMatrix(); appState.accounts.forEach(a => updateRowReadouts(a.id)); persistState(); }
+function syncCalcStopFromNumber(val) { const v = parsed(val); if (v === null) return; appState.calcStopPoints = clamp(v, 2, 200); refreshStopDependents(); }
+function applyStopPreset(pts) { appState.calcStopPoints = pts; refreshStopDependents(); }
+
+function clearEventLog(btn) { if (!armTwoClick(btn, 'Confirm clear', 'Clear Log')) return; appState.events = []; renderLedger(); persistState(); }
+function handleResetPortfolio(btn) {
+  if (!armTwoClick(btn, 'Confirm: remove all accounts', 'Reset All')) return;
+  const confirmed = appState.confirmed;
+  appState = buildFreshStartState();
+  appState.confirmed = confirmed;
+  pendingEdit = null; openDetails.clear();
+  commit();
+}
+
+function csvCell(v) {
+  let s = String(v);
+  if (/^[=+\-@\t\r]/.test(s) && typeof v !== 'number') s = "'" + s;
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function buildCsv() {
+  const head = ['Account', 'Firm', 'Plan', 'Size', 'Stage', 'Balance', 'LastClose', 'Peak', 'LossLine', 'Regime', 'Cushion', `RiskPerTrade_k${appState.kFactor}`, 'QualifyingDays', 'Payouts', 'Sessions', 'Status', 'RulesFetched', 'RulesConfirmed'];
+  const rows = appState.accounts.map(a => {
+    const c = ctx(a);
+    if (!c.m) return [a.name, '', a.planId, '', '', a.balance, a.lastClose, a.peak, '', 'Rules unavailable', '', '', a.activeDays, a.payoutCount, a.sessions, 'Rules unavailable', '', 'no'];
+    const m = c.m, regime = m.isBlown ? 'Blown' : (m.isStatic ? 'Static' : (m.isLocked ? 'Locked' : 'Trailing'));
+    return [a.name, c.plan.firm, c.plan.plan, c.plan.size, m.phase, a.balance, a.lastClose, a.peak, m.lossLine, regime, m.cushion, m.riskPerTrade, a.activeDays, a.payoutCount, a.sessions, m.eligibilityLabel, c.plan.fetchedAt, c.status.confirmed ? 'yes' : 'no'];
+  });
+  return [head, ...rows].map(r => r.map(csvCell).join(',')).join('\n');
+}
+function exportPortfolioCsv() {
+  const csv = buildCsv(), filename = 'prop-portfolio.csv';
+  if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === 'function') {
+    window.notebookAppApi.triggerFileDownload({ content: csv, contentType: 'text/csv', encoding: 'UTF-8', filename: filename });
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ---------- Backup and restore ----------
+   Data lives only in this browser. A backup is a file the person keeps; restoring rebuilds the
+   state field by field so a damaged or hand-edited file cannot put anything unexpected on the page. */
+function cleanImportedState(raw) {
+  if (raw && raw.app === 'prop-portfolio-console' && raw.state) raw = raw.state;
+  if (!raw || typeof raw !== 'object' || raw.version !== 3 || !Array.isArray(raw.accounts) || raw.accounts.length > 200) return null;
+  const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+  const int = (v, d) => Math.max(0, Math.round(num(v, d)));
+  const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+  const out = buildFreshStartState();
+  const seen = new Set();
+  for (const a of raw.accounts) {
+    if (!a || typeof a !== 'object' || typeof a.id !== 'string' || !/^a\d{1,9}$/.test(a.id) || seen.has(a.id)) return null;
+    if (typeof a.planId !== 'string' || !/^[a-z0-9-]{1,80}$/.test(a.planId)) return null;
+    if (![a.balance, a.peak, a.lastClose, a.cycleStart, a.cycleBestDay].every(v => typeof v === 'number' && isFinite(v))) return null;
+    seen.add(a.id);
+    out.accounts.push({
+      id: a.id, name: str(a.name, 160) || a.id, planId: a.planId, fee: clamp(num(a.fee, 0), 0, 100000),
+      phase: a.phase === 'eval' ? 'eval' : 'funded',
+      balance: a.balance, lastClose: a.lastClose, peak: a.peak,
+      activeDays: int(a.activeDays, 0), payoutCount: int(a.payoutCount, 0), lockedByPayout: a.lockedByPayout === true,
+      sessions: int(a.sessions, 0), closedToday: a.closedToday === true, lineEdited: a.lineEdited === true,
+      cycleStart: a.cycleStart, cycleBestDay: a.cycleBestDay,
+      targetOverride: typeof a.targetOverride === 'number' && isFinite(a.targetOverride) ? a.targetOverride : null
+    });
+  }
+  out.kFactor = raw.kFactor === 3 ? 3 : 12;
+  out.activeDayIndex = clamp(int(raw.activeDayIndex, 0), 0, 4);
+  if (Array.isArray(raw.rotation) && raw.rotation.length === 5) out.rotation = raw.rotation.map(r => (seen.has(r) ? r : null));
+  out.calcAccount = seen.has(raw.calcAccount) ? raw.calcAccount : 'custom';
+  out.calcMode = ['auto', 'attack', 'carry'].includes(raw.calcMode) ? raw.calcMode : 'auto';
+  out.calcCustomCushion = clamp(num(raw.calcCustomCushion, 2000), 0, 1000000);
+  out.calcStopPoints = clamp(num(raw.calcStopPoints, 20), 1, 1000);
+  out.passRatePct = clamp(num(raw.passRatePct, 56), 1, 100);
+  out.deadlineSessions = clamp(int(raw.deadlineSessions, out.deadlineSessions), 0, 500);
+  const maxId = out.accounts.reduce((m, a) => Math.max(m, Number(a.id.slice(1))), 0);
+  out.nextId = Math.max(int(raw.nextId, 1), maxId + 1);
+  out.totalFeesSpent = num(raw.totalFeesSpent, 0);
+  out.cumulativePayouts = num(raw.cumulativePayouts, 0);
+  out.cumulativeGross = num(raw.cumulativeGross, 0);
+  const types = ['payout', 'reset', 'eval', 'fee', 'pass', 'remove'];
+  if (Array.isArray(raw.events)) out.events = raw.events.slice(-2000).filter(e => e && typeof e === 'object').map(e => ({
+    id: num(e.id, Date.now() + Math.random()), type: types.includes(e.type) ? e.type : 'note',
+    accountName: str(e.accountName, 80), amount: num(e.amount, 0), detail: str(e.detail, 400)
+  }));
+  if (raw.confirmed && typeof raw.confirmed === 'object' && !Array.isArray(raw.confirmed)) {
+    Object.keys(raw.confirmed).slice(0, 200).forEach(id => {
+      const flat = raw.confirmed[id];
+      if (!/^[a-z0-9-]{1,80}$/.test(id) || !flat || typeof flat !== 'object' || Array.isArray(flat)) return;
+      const keys = Object.keys(flat);
+      if (keys.length > 400) return;
+      const ok = keys.every(k => k.length <= 120 && (flat[k] === null || typeof flat[k] === 'boolean' || (typeof flat[k] === 'number' && isFinite(flat[k])) || (typeof flat[k] === 'string' && flat[k].length <= 600)));
+      if (ok) { const copy = {}; keys.forEach(k => { copy[k] = flat[k]; }); out.confirmed[id] = copy; }
+    });
+  }
+  return isValidState(out) ? out : null;
+}
+function backupNote(text, kind, actionsHtml) {
+  const box = $('backup-status'); if (!box) return;
+  box.innerHTML = text ? `<div class="inline-notice ${kind || 'notice-cyan'}">${esc(text)}${actionsHtml || ''}</div>` : '';
+}
+function downloadText(content, type, filename) {
+  const url = URL.createObjectURL(new Blob([content], { type: type }));
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function backupData() {
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const file = { app: 'prop-portfolio-console', version: 3, savedAt: d.toISOString(), state: appState };
+  downloadText(JSON.stringify(file, null, 2), 'application/json', `prop-portfolio-backup-${stamp}.json`);
+  backupNote(`Backup saved to your downloads folder as prop-portfolio-backup-${stamp}.json (${appState.accounts.length} account(s)). Keep it somewhere safe; it is the only copy outside this browser.`);
+}
+let pendingRestore = null;
+function restoreFromFile(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  if (file.size > 5000000) { backupNote('That file is too large to be a backup from this page.', 'notice-error'); return; }
+  const reader = new FileReader();
+  reader.onerror = () => backupNote('The file could not be read.', 'notice-error');
+  reader.onload = () => {
+    let next = null;
+    try { next = cleanImportedState(JSON.parse(String(reader.result))); } catch (err) { next = null; }
+    if (!next) { backupNote('That file is not a backup from this page, or it is damaged. Nothing was changed.', 'notice-error'); return; }
+    if (!appState.accounts.length && !appState.events.length) { applyRestore(next); return; }
+    pendingRestore = next;
+    backupNote(`Restoring replaces what is on this page now (${appState.accounts.length} account(s)) with the backup (${next.accounts.length} account(s)). This cannot be undone.`, 'notice-error',
+      `<span class="confirm-actions"><button type="button" class="btn btn-sm" onclick="applyRestore(pendingRestore)">Replace</button><button type="button" class="btn btn-sm" onclick="cancelRestore()">Cancel</button></span>`);
+  };
+  reader.readAsText(file);
+}
+function cancelRestore() { pendingRestore = null; backupNote(''); }
+function applyRestore(next) {
+  if (!next) return;
+  appState = next; pendingRestore = null; pendingEdit = null; openDetails.clear();
+  commit();
+  const missing = appState.accounts.filter(a => !planEntry(a.planId)).length;
+  backupNote(`Restored ${appState.accounts.length} account(s).` + (missing ? ` ${missing} of them use a plan that is not in this page's rules file, so they show no numbers.` : ''));
+}
+function storageWorks() {
+  try { const k = STORAGE_KEY + '-probe'; window.localStorage.setItem(k, '1'); window.localStorage.removeItem(k); return true; } catch (err) { return false; }
+}
+
+async function initApp() {
+  let saved = null;
+  if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === 'function') {
+    try { saved = await window.notebookAppApi.getAppState(); } catch (err) { saved = null; }
+  } else {
+    try { saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || 'null'); } catch (err) { saved = null; }
+  }
+  if (isValidState(saved)) appState = saved;
+  renderAll();
+  if (!(window.notebookAppApi && typeof window.notebookAppApi.setAppState === 'function') && !storageWorks()) backupNote('This browser is not letting the page save data (private window or storage turned off). Anything you enter is lost when the tab closes; use Back Up before you leave.', 'notice-error');
+  if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') window.notebookAppApi.notifyAppReady();
+}
+initApp();
+
+/* ---------- Styled dropdowns ----------
+   The native <select> stays in the page as the value holder (hidden); a button and a
+   list styled like the rest of the page are drawn in its place and kept in step with it. */
+function enhanceSelect(sel) {
+  if (sel.dataset.enhanced) return;
+  sel.dataset.enhanced = '1';
+  const wrap = document.createElement('div'); wrap.className = 'dd';
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'dd-btn'; btn.id = sel.id + '-btn';
+  btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+  const list = document.createElement('div');
+  list.className = 'dd-list'; list.id = sel.id + '-list'; list.setAttribute('role', 'listbox'); list.hidden = true;
+  btn.setAttribute('aria-controls', list.id);
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(btn); wrap.appendChild(sel); wrap.appendChild(list);
+  sel.classList.add('dd-native'); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+  document.querySelectorAll('label[for="' + sel.id + '"]').forEach(l => { l.htmlFor = btn.id; });
+  const outer = wrap.closest('label');
+  const labelText = outer ? (outer.firstChild && outer.firstChild.textContent || '').trim()
+    : ((document.querySelector('label[for="' + btn.id + '"]') || {}).textContent || '').trim();
+  if (labelText) list.setAttribute('aria-label', labelText);
+
+  let active = -1;
+  const items = () => Array.from(list.children);
+  function sync() {
+    const opts = Array.from(sel.options);
+    list.innerHTML = opts.map((o, i) =>
+      `<div class="dd-opt${o.disabled ? ' is-disabled' : ''}" role="option" id="${esc(sel.id)}-opt-${i}" data-i="${i}" aria-selected="${i === sel.selectedIndex}"${o.disabled ? ' aria-disabled="true"' : ''}>${esc(o.textContent)}</div>`).join('');
+    const cur = opts[sel.selectedIndex];
+    btn.textContent = cur ? cur.textContent : '';
+    btn.setAttribute('aria-label', (labelText ? labelText + ': ' : '') + btn.textContent);
+    if (!list.hidden) setActive(sel.selectedIndex);
+  }
+  function setActive(i) {
+    const els = items();
+    els.forEach(el => el.classList.remove('is-active'));
+    active = i;
+    if (els[i]) { els[i].classList.add('is-active'); els[i].scrollIntoView({ block: 'nearest' }); list.setAttribute('aria-activedescendant', els[i].id); btn.setAttribute('aria-activedescendant', els[i].id); }
+  }
+  function place() {
+    const r = btn.getBoundingClientRect();
+    const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
+    const up = below < 160 && above > below;
+    list.style.minWidth = r.width + 'px';
+    list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - list.offsetWidth - 8)) + 'px';
+    list.style.maxHeight = Math.max(120, Math.min(320, up ? above : below)) + 'px';
+    if (up) { list.style.top = ''; list.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
+    else { list.style.bottom = ''; list.style.top = (r.bottom + 4) + 'px'; }
+  }
+  function open() {
+    if (!list.hidden || !sel.options.length) return;
+    list.hidden = false; btn.setAttribute('aria-expanded', 'true'); wrap.classList.add('is-open');
+    place(); place(); setActive(sel.selectedIndex);
+    document.addEventListener('mousedown', onOutside, true);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', close);
+  }
+  function close() {
+    if (list.hidden) return;
+    list.hidden = true; btn.setAttribute('aria-expanded', 'false'); wrap.classList.remove('is-open');
+    btn.removeAttribute('aria-activedescendant');
+    document.removeEventListener('mousedown', onOutside, true);
+    window.removeEventListener('scroll', onScroll, true);
+    window.removeEventListener('resize', close);
+  }
+  function onOutside(e) { if (!wrap.contains(e.target)) close(); }
+  function onScroll(e) { if (!list.contains(e.target)) close(); }
+  function choose(i) {
+    const o = sel.options[i];
+    if (!o || o.disabled) return;
+    const changed = sel.selectedIndex !== i;
+    sel.selectedIndex = i; sync(); close(); btn.focus();
+    if (changed) sel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function step(from, dir) {
+    const n = sel.options.length;
+    for (let i = from + dir; i >= 0 && i < n; i += dir) if (!sel.options[i].disabled) return i;
+    return from;
+  }
+  let typed = '', typedAt = 0;
+  btn.addEventListener('click', e => { e.preventDefault(); list.hidden ? open() : close(); });
+  list.addEventListener('mousedown', e => e.preventDefault());           // keep focus on the button
+  list.addEventListener('click', e => { e.preventDefault(); const el = e.target.closest('.dd-opt'); if (el) choose(+el.dataset.i); });
+  list.addEventListener('mousemove', e => { const el = e.target.closest('.dd-opt'); if (el && !el.classList.contains('is-disabled') && +el.dataset.i !== active) setActive(+el.dataset.i); });
+  btn.addEventListener('blur', () => close());
+  btn.addEventListener('keydown', e => {
+    const n = sel.options.length, isOpen = !list.hidden;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!isOpen) { open(); return; }
+      setActive(step(active, e.key === 'ArrowDown' ? 1 : -1));
+    } else if (e.key === 'Home' && isOpen) { e.preventDefault(); setActive(step(-1, 1)); }
+    else if (e.key === 'End' && isOpen) { e.preventDefault(); setActive(step(n, -1)); }
+    else if (e.key === 'Enter' || e.key === ' ') {
+      if (isOpen) { e.preventDefault(); choose(active); }
+    } else if (e.key === 'Escape') { if (isOpen) { e.preventDefault(); e.stopPropagation(); close(); } }
+    else if (e.key === 'Tab') close();
+    else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const now = Date.now(); typed = (now - typedAt > 700 ? '' : typed) + e.key.toLowerCase(); typedAt = now;
+      const hit = Array.from(sel.options).findIndex(o => !o.disabled && o.textContent.trim().toLowerCase().startsWith(typed));
+      if (hit >= 0) { if (isOpen) setActive(hit); else choose(hit); }
+    }
+  });
+
+  // Code elsewhere sets sel.value and rebuilds the options; keep the styled control in step.
+  const proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  Object.defineProperty(sel, 'value', {
+    configurable: true,
+    get() { return proto.get.call(sel); },
+    set(v) { proto.set.call(sel, v); sync(); }
+  });
+  new MutationObserver(sync).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'label'], characterData: true });
+  sel.addEventListener('change', sync);
+  sync();
+}
+document.querySelectorAll('select').forEach(enhanceSelect);
+
+/* ---------- No sideways scrolling ----------
+   The accounts table is shown as a table when it fits its box and as cards when it does not. */
+function fitAccountsTable() {
+  const box = document.querySelector('.table-scroll'); if (!box) return;
+  const table = box.querySelector('table'); if (!table) return;
+  box.classList.remove('is-cards');
+  if (table.scrollWidth > box.clientWidth + 1 || table.getBoundingClientRect().width > box.getBoundingClientRect().width + 1) box.classList.add('is-cards');
+}
+(function () {
+  const tbody = document.querySelector('.acct-table tbody');
+  if (tbody) new MutationObserver(fitAccountsTable).observe(tbody, { childList: true, subtree: true });
+  window.addEventListener('resize', fitAccountsTable);
+  const box = document.querySelector('.table-scroll');
+  if (box && window.ResizeObserver) { let lastW = -1; new ResizeObserver(() => { const w = box.clientWidth; if (w !== lastW) { lastW = w; fitAccountsTable(); } }).observe(box); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAccountsTable);
+  fitAccountsTable();
+})();
+  </script>
+</body>
+</html>
