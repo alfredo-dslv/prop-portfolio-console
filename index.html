@@ -1128,6 +1128,28 @@
     .privacy-line { grid-column: 1 / -1; margin: 0; }
     #backup-status { grid-column: 1 / -1; }
     #backup-status:empty { display: none; }
+    /* k slider, instruments */
+    .k-row { display: flex; align-items: center; gap: var(--space-sm); }
+    .k-row input[type="range"] { flex: 1 1 140px; min-width: 120px; }
+    .k-row .acct-sub { white-space: nowrap; }
+    .inst-box { margin-top: var(--space-md); }
+    .inst-sizes { display: grid; gap: var(--space-xs); margin: var(--space-sm) 0; }
+    .inst-row {
+      display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-md); width: 100%; text-align: left;
+      background: var(--surface-container); color: var(--on-surface); border: var(--hairline); border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md); cursor: pointer; font-family: var(--font-label); font-size: var(--body-size);
+    }
+    .inst-row:hover { border-color: var(--primary); }
+    .inst-row.is-active { border-color: var(--primary); background: var(--primary-container); color: var(--on-primary-container); }
+    .inst-sym { font-weight: 600; min-width: 4ch; }
+    .inst-stop { flex: 1 1 180px; }
+    .inst-row.is-active .acct-sub { color: var(--on-primary-container); opacity: 0.85; }
+    .inst-size { margin-left: auto; }
+    .inst-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--space-xs) var(--space-md); margin-top: var(--space-sm); }
+    .inst-chip { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+    .inst-chip label { display: flex; align-items: flex-start; gap: var(--space-sm); cursor: pointer; }
+    .inst-chip input[type="checkbox"] { accent-color: var(--primary); width: 16px; height: 16px; margin-top: 3px; flex: none; }
+    [hidden] { display: none !important; }
     /* styled dropdowns (replace the browser's own select list) */
     .dd { position: relative; width: 100%; }
     .dd-native { display: none !important; }
@@ -1181,11 +1203,13 @@
       </div>
       <div class="header-controls">
         <div class="control-group">
-          <span class="data-label">Risk Divisor (k) · method</span>
-          <div class="segmented" role="group" aria-label="Risk Divisor k">
-            <button type="button" class="seg-btn" id="btn-k-12" aria-pressed="true" onclick="setKFactor(12)">k = 12 Conservative</button>
-            <button type="button" class="seg-btn" id="btn-k-3" aria-pressed="false" onclick="setKFactor(3)">k = 3 Aggressive</button>
+          <label class="data-label" for="k-slider">Risk Divisor (k) · method</label>
+          <div class="k-row">
+            <span class="acct-sub">3 aggressive</span>
+            <input type="range" id="k-slider" min="3" max="12" step="1" value="12" oninput="setKFactor(this.value)">
+            <span class="acct-sub">12 conservative</span>
           </div>
+          <div class="acct-sub" id="k-readout"></div>
         </div>
         <button type="button" class="btn btn-primary" id="btn-close-session" title="Record every account's end-of-day balance and move to the next weekday" onclick="closeSessionAll()">Close Session (All)</button>
         <button type="button" class="btn" onclick="exportPortfolioCsv()">Export CSV</button>
@@ -1321,7 +1345,7 @@
       <section class="panel" aria-label="Interactive NQ and MNQ Trade Calculator">
         <div class="panel-header">
           <div>
-            <h2 class="section-title">NQ / MNQ Position Size Calculator</h2>
+            <h2 class="section-title">Position Size Calculator</h2>
             <p class="subhead">Dollar risk comes from the account's cushion; the stop distance is a chart decision. Sizes are capped at the plan's contract limit when the rules file has one.</p>
           </div>
         </div>
@@ -1338,6 +1362,17 @@
               <option value="carry">Carry Day (micros)</option>
             </select>
           </div>
+          <div class="field">
+            <label class="data-label" for="calc-inst-select">Instrument</label>
+            <select id="calc-inst-select" onchange="onCalcInstrumentChange(this.value)"></select>
+          </div>
+          <div class="field">
+            <span class="data-label" id="unit-label">Stop Measured In</span>
+            <div class="segmented" role="group" aria-labelledby="unit-label">
+              <button type="button" class="seg-btn" id="btn-unit-ticks" aria-pressed="true" onclick="setStopUnit('ticks')">Ticks</button>
+              <button type="button" class="seg-btn" id="btn-unit-points" aria-pressed="false" onclick="setStopUnit('points')">Points</button>
+            </div>
+          </div>
           <div class="field field-full">
             <label class="data-label" for="calc-cushion-num">Account Cushion c ($)</label>
             <div class="slider-number-pair">
@@ -1346,32 +1381,28 @@
             </div>
           </div>
           <div class="field field-full">
-            <label class="data-label" for="calc-stop-num">Chart Stop Loss Distance (Points)</label>
+            <label class="data-label" for="calc-stop-num" id="calc-stop-label">Chart Stop Loss Distance (Ticks)</label>
             <div class="slider-number-pair">
-              <input type="range" id="calc-stop-slider" min="4" max="80" step="1" value="20" oninput="syncCalcStopFromSlider(this.value)">
-              <input type="number" id="calc-stop-num" min="2" max="200" step="1" value="20" onchange="syncCalcStopFromNumber(this.value)">
+              <input type="range" id="calc-stop-slider" min="1" max="400" step="1" value="80" aria-labelledby="calc-stop-label" oninput="syncCalcStop(this.value, true)">
+              <input type="number" id="calc-stop-num" min="1" max="5000" step="1" value="80" onchange="syncCalcStop(this.value, false)">
             </div>
+            <div class="acct-sub" id="calc-stop-sub"></div>
           </div>
-          <div class="field field-full">
-            <span class="data-label">Session Stop Presets</span>
-            <div class="preset-row">
-              <button type="button" class="btn btn-sm" onclick="applyStopPreset(12)">Asia Slow (12 pts)</button>
-              <button type="button" class="btn btn-sm" onclick="applyStopPreset(20)">NY Base (20 pts)</button>
-              <button type="button" class="btn btn-sm" onclick="applyStopPreset(30)">NY Open (30 pts)</button>
-              <button type="button" class="btn btn-sm" onclick="applyStopPreset(45)">High Vol (45 pts)</button>
-            </div>
+          <div class="field field-full" id="calc-presets-field">
+            <span class="data-label">Session Stop Presets · Nasdaq, method</span>
+            <div class="preset-row" id="calc-presets"></div>
           </div>
         </div>
         <div class="calc-outputs">
           <div class="calc-hero-tile">
-            <span class="data-label">MNQ Micros ($2 / pt)</span>
-            <div class="calc-big" id="calc-out-mnq">0 MNQ</div>
-            <div class="acct-sub" id="calc-out-mnq-sub"></div>
+            <span class="data-label" id="calc-l1"></span>
+            <div class="calc-big" id="calc-out-1">0</div>
+            <div class="acct-sub" id="calc-out-1-sub"></div>
           </div>
           <div class="calc-hero-tile">
-            <span class="data-label">NQ Minis ($20 / pt)</span>
-            <div class="calc-big" id="calc-out-nq">0 NQ</div>
-            <div class="acct-sub" id="calc-out-nq-sub"></div>
+            <span class="data-label" id="calc-l2"></span>
+            <div class="calc-big" id="calc-out-2">—</div>
+            <div class="acct-sub" id="calc-out-2-sub"></div>
           </div>
           <div class="calc-sub-tile">
             <span class="data-label">Dollar Risk Budget</span>
@@ -1386,6 +1417,26 @@
         </div>
         <div class="calc-targets" id="calc-targets"></div>
         <div id="calc-notice"></div>
+        <div class="well inst-box">
+          <div class="data-label">Your Instruments · each at its own stop</div>
+          <div class="inst-sizes" id="inst-sizes"></div>
+          <details class="row-details" id="inst-manage">
+            <summary class="acct-sub">Choose the instruments you trade</summary>
+            <div class="inst-picker" id="inst-picker"></div>
+            <div class="data-label" style="margin-top:12px;">Add another instrument</div>
+            <div class="add-grid">
+              <label class="acct-sub">Symbol<input type="text" class="balance-input text-input" id="inst-sym" maxlength="8" placeholder="e.g. ZB"></label>
+              <label class="acct-sub">Tick size (price)<input type="number" class="balance-input text-input" id="inst-tick" min="0" step="any" placeholder="e.g. 0.03125"></label>
+              <label class="acct-sub">Tick value ($)<input type="number" class="balance-input text-input" id="inst-val" min="0" step="any" placeholder="e.g. 31.25"></label>
+              <label class="acct-sub">Counts as
+                <select id="inst-cls"><option value="mini">Mini / full contract</option><option value="micro">Micro</option></select>
+              </label>
+              <button type="button" class="btn" onclick="addCustomInstrument()">Add Instrument</button>
+            </div>
+            <div id="inst-msg" aria-live="polite"></div>
+            <p class="acct-sub" style="margin:8px 0 0;">Tick sizes and values of the listed instruments are the outright ticks on CME Group's contract pages, read 5 December 2026. For an instrument you add, copy both numbers from the exchange's contract page. Your firm may not allow every product; check its permitted-products list.</p>
+          </details>
+        </div>
       </section>
     </div>
 
@@ -1423,7 +1474,7 @@
         <div class="well acct-sub" id="cost-readout" style="margin-bottom:10px;"></div>
         <ul class="rule-list">
           <li class="rule-item"><span class="data-label">What is modelled</span><span>End-of-day trailing, intraday trailing and static drawdowns; a line that locks at a peak or on a payout; payout share, buffer, minimum, caps per payout, maximum number of payouts, qualifying days, cycle profit and consistency; a fixed daily loss limit; mini/micro contract limits; evaluation targets.</span></li>
-          <li class="rule-item"><span class="data-label">What is not</span><span>Anything listed under "Not modelled" on a plan, commissions, scaling-plan steps, news or time restrictions, and non-USD or non-futures accounts. Sizing is for NQ and MNQ only.</span></li>
+          <li class="rule-item"><span class="data-label">What is not</span><span>Anything listed under "Not modelled" on a plan, commissions, scaling-plan steps, news or time restrictions, and non-USD or non-futures accounts. Sizing uses the tick size and tick value of each instrument and does not know which products your firm allows.</span></li>
           <li class="rule-item"><span class="data-label">Blown</span><span>A live balance at or below the loss line is shown as blown on every plan type.</span></li>
           <li class="rule-item"><span class="data-label">Rules are dated</span><span>Rules are as of the fetch date on each plan. Firms change them; re-fetch before relying on them, and treat the firm's own dashboard as final.</span></li>
         </ul>
@@ -2327,12 +2378,93 @@ window.PROP_RULES_EMBEDDED = {
     return { mnq: mnq, nq: nq, hybridNq: hNq, hybridMnq: hMnq, hybridRisk: hNq * nqCost + hMnq * mnqCost, mnqCost: mnqCost, nqCost: nqCost, capped: capped };
   }
 
+  /* ---------- instruments ----------
+     Contract specifications are exchange facts, not firm rules and not method: the outright
+     "Minimum Price Fluctuation" on each product's cmegroup.com contract-specs page, read 2026-12-05.
+     tickSize is in price units, tickValue in US dollars per contract per tick.
+     cls says which side of a plan's contract limit the contract counts against. */
+  var INSTRUMENTS = [
+    { symbol: 'MNQ', name: 'Micro E-mini Nasdaq-100', tickSize: 0.25, tickValue: 0.5, cls: 'micro', pair: 'NQ', defaultStopTicks: 80 },
+    { symbol: 'NQ', name: 'E-mini Nasdaq-100', tickSize: 0.25, tickValue: 5, cls: 'mini', pair: 'MNQ', defaultStopTicks: 80 },
+    { symbol: 'MES', name: 'Micro E-mini S&P 500', tickSize: 0.25, tickValue: 1.25, cls: 'micro', pair: 'ES' },
+    { symbol: 'ES', name: 'E-mini S&P 500', tickSize: 0.25, tickValue: 12.5, cls: 'mini', pair: 'MES' },
+    { symbol: 'MYM', name: 'Micro E-mini Dow', tickSize: 1, tickValue: 0.5, cls: 'micro', pair: 'YM' },
+    { symbol: 'YM', name: 'E-mini Dow ($5)', tickSize: 1, tickValue: 5, cls: 'mini', pair: 'MYM' },
+    { symbol: 'M2K', name: 'Micro E-mini Russell 2000', tickSize: 0.1, tickValue: 0.5, cls: 'micro', pair: 'RTY' },
+    { symbol: 'RTY', name: 'E-mini Russell 2000', tickSize: 0.1, tickValue: 5, cls: 'mini', pair: 'M2K' },
+    { symbol: 'MCL', name: 'Micro WTI Crude Oil', tickSize: 0.01, tickValue: 1, cls: 'micro', pair: 'CL' },
+    { symbol: 'CL', name: 'WTI Crude Oil', tickSize: 0.01, tickValue: 10, cls: 'mini', pair: 'MCL' },
+    { symbol: 'MGC', name: 'Micro Gold', tickSize: 0.1, tickValue: 1, cls: 'micro', pair: 'GC' },
+    { symbol: 'GC', name: 'Gold', tickSize: 0.1, tickValue: 10, cls: 'mini', pair: 'MGC' },
+    { symbol: 'SIL', name: 'Micro Silver (1,000 oz)', tickSize: 0.005, tickValue: 5, cls: 'micro', pair: 'SI' },
+    { symbol: 'SI', name: 'Silver', tickSize: 0.005, tickValue: 25, cls: 'mini', pair: 'SIL' }
+  ];
+  var DEFAULT_STOP_TICKS = 40;
+  var MAX_STOP_TICKS = 5000;
+
+  function validInstrument(i) {
+    return !!i && typeof i === 'object' && typeof i.symbol === 'string' && /^[A-Z0-9]{1,8}$/.test(i.symbol)
+      && isNum(i.tickSize) && i.tickSize > 0 && i.tickSize <= 1000
+      && isNum(i.tickValue) && i.tickValue > 0 && i.tickValue <= 100000
+      && (i.cls === 'mini' || i.cls === 'micro');
+  }
+  function cents(n) { return Math.round(n * 100) / 100; }
+  function cleanTicks(t) { return isNum(t) ? Math.min(MAX_STOP_TICKS, Math.max(1, Math.round(t))) : DEFAULT_STOP_TICKS; }
+  /* Whole ticks for a distance in price units; never less than one tick. */
+  function ticksFromPoints(inst, points) { return cleanTicks(points / inst.tickSize); }
+  /* The decimal places come from the tick size, so 80 ticks of 0.25 reads 20 and 13 ticks of 0.1 reads 1.3. */
+  function pointsFromTicks(inst, ticks) {
+    var d = 0, t = inst.tickSize;
+    while (d < 8 && Math.abs(t * Math.pow(10, d) - Math.round(t * Math.pow(10, d))) > 1e-9) d++;
+    return Number((ticks * inst.tickSize).toFixed(d));
+  }
+  function stopCost(inst, stopTicks) { return cents(cleanTicks(stopTicks) * inst.tickValue); }
+  function classLimit(inst, maxContracts) {
+    if (!maxContracts) return null;
+    var v = inst.cls === 'mini' ? maxContracts.minis : maxContracts.micros;
+    return isNum(v) ? v : null;
+  }
+  /* Largest whole number of contracts whose stop fits the dollar budget, capped by the plan's limit. */
+  function sizeInstrument(inst, budget, stopTicks, maxContracts) {
+    var cost = stopCost(inst, stopTicks), limit = classLimit(inst, maxContracts);
+    var n = budget > 0 ? Math.floor((budget + 1e-9) / cost) : 0;
+    var capped = false;
+    if (limit !== null && n > limit) { n = limit; capped = true; }
+    return { contracts: n, cost: cost, risk: cents(n * cost), capped: capped, limit: limit };
+  }
+  /* Carry size (method): micros only, at most CARRY_MAX_MICROS, at least 1 while the cushion covers one stop. */
+  function carryInstrument(inst, cushion, kFactor, stopTicks, minDayProfit, maxContracts) {
+    var cost = stopCost(inst, stopTicks);
+    if (inst.cls !== 'micro') return { available: false, contracts: 0, cost: cost, risk: 0, bestCase: 0, reachesMinimum: false };
+    var limit = METHOD.CARRY_MAX_MICROS, planLimit = classLimit(inst, maxContracts);
+    if (planLimit !== null) limit = Math.min(limit, planLimit);
+    var n = Math.floor((Math.floor(cushion / kFactor) + 1e-9) / cost);
+    n = Math.min(limit, Math.max(cushion > cost ? 1 : 0, n));
+    var risk = cents(n * cost), best = cents(risk * METHOD.CARRY_CHECK_R);
+    return { available: true, contracts: n, cost: cost, risk: risk, bestCase: best, reachesMinimum: best >= minDayProfit };
+  }
+  /* Minis first, then micros with what is left; a plan limit counts 10 micros as 1 mini. */
+  function splitSize(mini, micro, budget, miniTicks, microTicks, maxContracts) {
+    var a = sizeInstrument(mini, budget, miniTicks, maxContracts);
+    var rest = cents(budget - a.risk);
+    var b = sizeInstrument(micro, rest, microTicks, null);
+    var capped = a.capped, m = b.contracts;
+    if (maxContracts && isNum(maxContracts.micros)) {
+      var room = Math.max(0, maxContracts.micros - a.contracts * 10);
+      if (m > room) { m = room; capped = true; }
+    }
+    return { minis: a.contracts, micros: m, risk: cents(a.risk + m * b.cost), capped: capped };
+  }
+
   var api = {
     METHOD: METHOD, DRAWDOWN_TYPES: DRAWDOWN_TYPES,
     validatePlan: validatePlan, flattenPlan: flattenPlan, diffPlans: diffPlans,
     rulesFor: rulesFor, freshAccountState: freshAccountState, payoutCap: payoutCap, methodTarget: methodTarget,
     computeLine: computeLine, metrics: metrics, applyBalance: applyBalance, applyClose: applyClose, applyPayout: applyPayout,
-    carrySize: carrySize, attackSize: attackSize, fmt: fmt, money: money, isHttps: isHttps, startBalance: startBalance, withinPct: withinPct
+    carrySize: carrySize, attackSize: attackSize,
+    INSTRUMENTS: INSTRUMENTS, DEFAULT_STOP_TICKS: DEFAULT_STOP_TICKS, MAX_STOP_TICKS: MAX_STOP_TICKS, validInstrument: validInstrument,
+    cleanTicks: cleanTicks, ticksFromPoints: ticksFromPoints, pointsFromTicks: pointsFromTicks, stopCost: stopCost,
+    sizeInstrument: sizeInstrument, carryInstrument: carryInstrument, splitSize: splitSize, fmt: fmt, money: money, isHttps: isHttps, startBalance: startBalance, withinPct: withinPct
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PropEngine = api;
@@ -2382,7 +2514,8 @@ function planStatus(entry) {
 function buildFreshStartState() {
   return {
     version: 3, kFactor: 12, activeDayIndex: 0, rotation: [null, null, null, null, null],
-    calcAccount: 'custom', calcMode: 'auto', calcCustomCushion: 2000, calcStopPoints: 20,
+    calcAccount: 'custom', calcMode: 'auto', calcCustomCushion: 2000,
+    instruments: ['MNQ', 'NQ'], customInstruments: [], calcInstrument: 'MNQ', stops: {}, stopUnit: 'ticks',
     passRatePct: 56, deadlineSessions: E.METHOD.DEFAULT_DEADLINE_SESSIONS,
     nextId: 1, accounts: [], events: [], totalFeesSpent: 0, cumulativePayouts: 0, cumulativeGross: 0,
     confirmed: {}
@@ -2400,7 +2533,35 @@ function ctx(acct) {
   return { acct: acct, entry: entry, status: status, plan: entry.plan, m: E.metrics(acct, entry.plan, appState.kFactor, appState.deadlineSessions) };
 }
 function usableCtxs() { return appState.accounts.map(ctx).filter(c => c.m); }
-function stopPts() { return Math.max(1, Number(appState.calcStopPoints) || 20); }
+/* ---------- instruments and stops ----------
+   A stop is kept per instrument in whole ticks; "points" is only a way of showing and typing it. */
+function allInstruments() { return E.INSTRUMENTS.concat(appState.customInstruments || []); }
+function instBySym(sym) { return allInstruments().find(i => i.symbol === sym) || null; }
+function myInstruments() { const l = (appState.instruments || []).map(instBySym).filter(Boolean); return l.length ? l : [E.INSTRUMENTS[0]]; }
+function activeInst() { const i = instBySym(appState.calcInstrument); return i && myInstruments().includes(i) ? i : myInstruments()[0]; }
+function stopTicksFor(inst) { const v = appState.stops ? appState.stops[inst.symbol] : undefined; return E.cleanTicks(typeof v === 'number' ? v : (inst.defaultStopTicks || E.DEFAULT_STOP_TICKS)); }
+function stopText(inst, ticks) { return appState.stopUnit === 'points' ? `${E.pointsFromTicks(inst, ticks)} pts` : `${ticks} tick${ticks === 1 ? '' : 's'}`; }
+function moneyC(n) { return Math.abs(n - Math.round(n)) < 0.005 ? money(n) : (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function plainNum(n) { return Number(Number(n).toFixed(6)).toString(); }
+/* Brings a saved or restored state up to the current shape and removes anything that is not a known value. */
+function normalizeState(s) {
+  s.kFactor = clamp(Math.round(Number(s.kFactor)) || 12, 3, 12);
+  const builtin = new Set(E.INSTRUMENTS.map(i => i.symbol)), seen = new Set();
+  s.customInstruments = (Array.isArray(s.customInstruments) ? s.customInstruments : [])
+    .filter(i => E.validInstrument(i) && !builtin.has(i.symbol) && !seen.has(i.symbol) && seen.add(i.symbol)).slice(0, 40)
+    .map(i => ({ symbol: i.symbol, name: 'Added by you', tickSize: i.tickSize, tickValue: i.tickValue, cls: i.cls }));
+  const known = sym => builtin.has(sym) || seen.has(sym);
+  let list = Array.isArray(s.instruments) ? [...new Set(s.instruments.filter(x => typeof x === 'string' && known(x)))] : [];
+  if (!list.length) list = ['MNQ', 'NQ'];
+  s.instruments = list;
+  const stops = {};
+  if (s.stops && typeof s.stops === 'object' && !Array.isArray(s.stops)) Object.keys(s.stops).forEach(k => { if (known(k) && typeof s.stops[k] === 'number' && isFinite(s.stops[k])) stops[k] = E.cleanTicks(s.stops[k]); });
+  if (typeof s.calcStopPoints === 'number' && isFinite(s.calcStopPoints)) ['MNQ', 'NQ'].forEach(k => { if (!(k in stops)) stops[k] = E.cleanTicks(s.calcStopPoints * 4); });
+  s.stops = stops; delete s.calcStopPoints;
+  s.calcInstrument = list.includes(s.calcInstrument) ? s.calcInstrument : list[0];
+  s.stopUnit = s.stopUnit === 'points' ? 'points' : 'ticks';
+  return s;
+}
 function todayAttackId() { return appState.rotation[appState.activeDayIndex]; }
 
 async function persistState() {
@@ -2425,8 +2586,9 @@ function renderAll() {
 }
 
 function renderHeaderState() {
-  $('btn-k-12').setAttribute('aria-pressed', appState.kFactor === 12 ? 'true' : 'false');
-  $('btn-k-3').setAttribute('aria-pressed', appState.kFactor === 3 ? 'true' : 'false');
+  const ks = $('k-slider'); if (document.activeElement !== ks || Number(ks.value) !== appState.kFactor) ks.value = appState.kFactor;
+  ks.setAttribute('aria-valuetext', `k = ${appState.kFactor}`);
+  $('k-readout').textContent = `k = ${appState.kFactor} · each trade risks ${(100 / appState.kFactor).toFixed(1)}% of the cushion`;
   $('table-k-readout').textContent = `Sizing Policy: c ÷ ${appState.kFactor} (${(100 / appState.kFactor).toFixed(1)}% of cushion / trade)`;
   $('btn-close-session').textContent = `Close ${WEEKDAYS[appState.activeDayIndex]} Session (All)`;
 }
@@ -2502,10 +2664,12 @@ function riskCellHtml(c) {
   if (m.isBlown) return `<div class="mono-num" style="font-weight:600;">$0</div><div class="acct-sub">No position</div>`;
   if (m.dllHit) return `<div class="mono-num" style="font-weight:600;">$0</div><div style="margin-top:4px;"><span class="status-chip chip-error">Daily loss limit reached</span></div>${dll}`;
   if (isAttack) return `<div class="mono-num" style="font-weight:600; color:var(--primary);">${money(m.riskPerTrade)}</div><div class="acct-sub">Full Attack</div>${dll}`;
-  const carry = E.carrySize(m.cushion, appState.kFactor, stopPts(), m.minDayProfit, m.maxContracts);
+  const inst = activeInst(), ticks = stopTicksFor(inst);
+  const carry = E.carryInstrument(inst, m.cushion, appState.kFactor, ticks, m.minDayProfit, m.maxContracts);
+  if (!carry.available) return `<div class="mono-num" style="font-weight:600;">—</div><div class="acct-sub">Carry day: the method sizes carry in micros, and ${esc(inst.symbol)} is not one. Pick a micro in the calculator.</div>${dll}`;
   const need = m.phase === 'funded' && m.minDays > 0 && !carry.reachesMinimum;
-  const warn = need ? `<div style="margin-top:4px;"><span class="status-chip chip-amber" title="At a ${stopPts()}-point stop, ${carry.contracts} MNQ makes ${money(carry.bestCase)} at 1.5R">Short of ${money(m.minDayProfit)} at 1.5R</span></div>` : '';
-  return `<div class="mono-num" style="font-weight:600;">${money(Math.min(carry.risk, m.riskPerTrade))}</div><div class="acct-sub">Carry: ${carry.contracts} MNQ @ ${stopPts()} pts</div>${warn}${dll}`;
+  const warn = need ? `<div style="margin-top:4px;"><span class="status-chip chip-amber" title="At a stop of ${stopText(inst, ticks)}, ${carry.contracts} ${esc(inst.symbol)} makes ${moneyC(carry.bestCase)} at 1.5R">Short of ${money(m.minDayProfit)} at 1.5R</span></div>` : '';
+  return `<div class="mono-num" style="font-weight:600;">${moneyC(Math.min(carry.risk, m.riskPerTrade))}</div><div class="acct-sub">Carry: ${carry.contracts} ${esc(inst.symbol)} @ ${stopText(inst, ticks)}</div>${warn}${dll}`;
 }
 function statusCellHtml(m) {
   return `<div><span class="status-chip ${m.eligibilityClass}">${esc(m.eligibilityLabel)}</span></div><div class="acct-sub" style="margin-top:4px;">${esc(m.eligibilityNote)}</div>`;
@@ -2717,11 +2881,12 @@ function renderRotationMatrix() {
   const cs = appState.accounts.map(ctx);
   body.innerHTML = cs.map(c => {
     const a = c.acct, m = c.m;
-    const carry = m ? E.carrySize(m.cushion, appState.kFactor, stopPts(), m.minDayProfit, m.maxContracts) : null;
+    const inst = activeInst();
+    const carry = m ? E.carryInstrument(inst, m.cushion, appState.kFactor, stopTicksFor(inst), m.minDayProfit, m.maxContracts) : null;
     const n = appState.rotation.filter(r => r === a.id).length;
     const cells = WEEKDAYS.map((d, i) => {
       const isAttack = appState.rotation[i] === a.id;
-      const sub = !m ? 'No rules' : (m.isBlown ? 'Blown' : (isAttack ? `${money(m.riskPerTrade)}` : `${carry.contracts} MNQ`));
+      const sub = !m ? 'No rules' : (m.isBlown ? 'Blown' : (isAttack ? `${money(m.riskPerTrade)}` : (carry.available ? `${carry.contracts} ${esc(inst.symbol)}` : 'micro only')));
       return `<td><button type="button" class="matrix-cell-btn ${isAttack ? 'mode-attack' : ''} ${i === appState.activeDayIndex ? 'is-active-col' : ''}" aria-pressed="${isAttack}" aria-label="${esc(a.name)} ${d} ${isAttack ? 'Attack' : 'Carry'}" onclick="assignAttackAccount(${i}, '${a.id}')"><span>${isAttack ? 'ATTACK' : 'Carry'}</span><span class="matrix-sub">${sub}</span></button></td>`;
     }).join('');
     return `<tr><td><div class="acct-name" style="font-size:var(--body-size);">${esc(a.name)}</div><div class="acct-sub">${n}d Attack / ${5 - n}d Carry</div></td>${cells}</tr>`;
@@ -2768,39 +2933,106 @@ function renderCalculator() {
   }
   $('calc-cushion-slider').value = clamp(cushion, 0, 8000);
   $('calc-cushion-num').value = Math.round(cushion);
-  $('calc-stop-slider').value = clamp(appState.calcStopPoints, 4, 80);
-  $('calc-stop-num').value = appState.calcStopPoints;
+  const inst = activeInst(), ticks = stopTicksFor(inst), unitPts = appState.stopUnit === 'points';
+  const pair = inst.pair ? instBySym(inst.pair) : null;
+  const pairTicks = pair ? E.cleanTicks(ticks * inst.tickSize / pair.tickSize) : 0;
 
-  const pts = stopPts();
+  const isel = $('calc-inst-select');
+  isel.innerHTML = myInstruments().map(i => `<option value="${esc(i.symbol)}">${esc(i.symbol)} · ${esc(i.name)}</option>`).join('');
+  isel.value = inst.symbol;
+  $('btn-unit-ticks').setAttribute('aria-pressed', unitPts ? 'false' : 'true');
+  $('btn-unit-points').setAttribute('aria-pressed', unitPts ? 'true' : 'false');
+  $('calc-stop-label').textContent = `Chart Stop Loss Distance (${unitPts ? 'Points' : 'Ticks'}) · ${inst.symbol}`;
+  const slider = $('calc-stop-slider'), numBox = $('calc-stop-num');
+  const unit = unitPts ? inst.tickSize : 1, shown = unitPts ? E.pointsFromTicks(inst, ticks) : ticks;
+  slider.min = plainNum(unit); slider.max = plainNum(400 * unit); slider.step = plainNum(unit);
+  numBox.min = plainNum(unit); numBox.max = plainNum(E.MAX_STOP_TICKS * unit); numBox.step = plainNum(unit);
+  slider.value = plainNum(Math.min(400, ticks) * unit);
+  if (document.activeElement !== numBox) numBox.value = shown;
+  $('calc-stop-sub').textContent = `${ticks} tick${ticks === 1 ? '' : 's'} = ${E.pointsFromTicks(inst, ticks)} point${E.pointsFromTicks(inst, ticks) === 1 ? '' : 's'} on ${inst.symbol} · one tick is ${plainNum(inst.tickSize)} and is worth ${moneyC(inst.tickValue)}`;
+  const isNasdaq = inst.symbol === 'NQ' || inst.symbol === 'MNQ';
+  $('calc-presets-field').hidden = !isNasdaq;
+  $('calc-presets').innerHTML = !isNasdaq ? '' : [['Asia Slow', 12], ['NY Base', 20], ['NY Open', 30], ['High Vol', 45]]
+    .map(p => `<button type="button" class="btn btn-sm" onclick="applyStopPreset(${p[1] * 4})">${p[0]} (${stopText(inst, p[1] * 4)})</button>`).join('');
+
   let rawBudget = blocked ? 0 : Math.floor(cushion / appState.kFactor);
   if (budgetCap !== null) rawBudget = Math.min(rawBudget, Math.floor(budgetCap));
-  const carry = E.carrySize(blocked ? 0 : cushion, appState.kFactor, pts, minDayProfit, maxContracts);
-  const atk = E.attackSize(rawBudget, pts, maxContracts);
-  const mnq = isCarry ? carry.contracts : atk.mnq, nq = isCarry ? 0 : atk.nq;
-  const hNq = isCarry ? 0 : atk.hybridNq, hMnq = isCarry ? carry.contracts : atk.hybridMnq;
-  const hRisk = hNq * atk.nqCost + hMnq * atk.mnqCost;
-  const budget = isCarry ? carry.risk : rawBudget;
+  const carryCushion = blocked ? 0 : cushion;
+  const prim = E.sizeInstrument(inst, rawBudget, ticks, maxContracts);
+  const carry = E.carryInstrument(inst, carryCushion, appState.kFactor, ticks, minDayProfit, maxContracts);
+  const n1 = isCarry ? carry.contracts : prim.contracts;
+  const risk1 = Math.round(n1 * prim.cost * 100) / 100;
 
-  $('calc-out-mnq').textContent = `${mnq} MNQ`;
-  $('calc-out-mnq-sub').textContent = `Stop cost: ${money(atk.mnqCost)} / micro · Actual: ${money(mnq * atk.mnqCost)}`;
-  $('calc-out-nq').textContent = `${nq} NQ`;
-  $('calc-out-nq-sub').textContent = isCarry ? 'Minis not used in Carry mode' : `Stop cost: ${money(atk.nqCost)} / mini`;
-  $('calc-out-budget').textContent = `${money(budget)}`;
+  $('calc-l1').textContent = `${inst.symbol} · ${moneyC(inst.tickValue)} / tick`;
+  $('calc-out-1').textContent = `${n1} ${inst.symbol}`;
+  $('calc-out-1-sub').textContent = isCarry && !carry.available ? 'Carry days are sized in micros (method)' : `Stop cost: ${moneyC(prim.cost)} / contract · Actual: ${moneyC(risk1)}`;
+
+  let pSize = null, pCarry = null, split = null, mini = null, micro = null;
+  if (pair) {
+    pSize = E.sizeInstrument(pair, rawBudget, pairTicks, maxContracts);
+    pCarry = E.carryInstrument(pair, carryCushion, appState.kFactor, pairTicks, minDayProfit, maxContracts);
+    mini = inst.cls === 'mini' ? inst : pair; micro = inst.cls === 'mini' ? pair : inst;
+    const miniTicks = mini === inst ? ticks : pairTicks, microTicks = micro === inst ? ticks : pairTicks;
+    split = E.splitSize(mini, micro, rawBudget, miniTicks, microTicks, maxContracts);
+    const n2 = isCarry ? pCarry.contracts : pSize.contracts;
+    $('calc-l2').textContent = `${pair.symbol} · same stop · ${moneyC(pair.tickValue)} / tick`;
+    $('calc-out-2').textContent = `${n2} ${pair.symbol}`;
+    $('calc-out-2-sub').textContent = isCarry && !pCarry.available ? 'Minis not used in Carry mode' : `Stop cost: ${moneyC(pSize.cost)} / contract · Actual: ${moneyC(n2 * pSize.cost)}`;
+  } else {
+    $('calc-l2').textContent = 'Paired contract';
+    $('calc-out-2').textContent = '—';
+    $('calc-out-2-sub').textContent = `No mini / micro pair is listed for ${inst.symbol}`;
+  }
+  const microCarry = !pair ? carry : (micro === inst ? carry : pCarry);
+  const budget = isCarry ? microCarry.risk : rawBudget;
+  $('calc-out-budget').textContent = `${moneyC(budget)}`;
   $('calc-out-budget-sub').textContent = `${isCarry ? 'Carry' : 'k = ' + appState.kFactor} · ${cushion > 0 ? (budget / cushion * 100).toFixed(1) : '0.0'}% of cushion${budgetCap !== null && !isCarry ? ' · within daily limit' : ''}`;
-  $('calc-out-hybrid').textContent = hNq > 0 && hMnq > 0 ? `${hNq} NQ + ${hMnq} MNQ` : (hNq > 0 ? `${hNq} NQ` : `${hMnq} MNQ`);
-  $('calc-out-hybrid-sub').textContent = `${label} · Actual risk: ${money(hRisk)} · before commissions`;
+  let splitRisk = 0;
+  if (!pair) { $('calc-out-hybrid').textContent = '—'; $('calc-out-hybrid-sub').textContent = `${label} · before commissions`; }
+  else {
+    const hMini = isCarry ? 0 : split.minis, hMicro = isCarry ? microCarry.contracts : split.micros;
+    splitRisk = isCarry ? microCarry.risk : split.risk;
+    $('calc-out-hybrid').textContent = hMini > 0 && hMicro > 0 ? `${hMini} ${mini.symbol} + ${hMicro} ${micro.symbol}` : (hMini > 0 ? `${hMini} ${mini.symbol}` : `${hMicro} ${micro.symbol}`);
+    $('calc-out-hybrid-sub').textContent = `${label} · Actual risk: ${moneyC(splitRisk)} · before commissions`;
+  }
 
-  const base = hRisk > 0 ? hRisk : mnq * atk.mnqCost;
-  $('calc-targets').innerHTML = [1.0, 1.3, 1.5].map(r => `<div class="target-pill"><div class="data-label">${r.toFixed(1)}R Target</div><div class="mono-num" style="color:var(--tertiary); font-weight:600;">+${money(base * r)}</div><div class="acct-sub">+${Math.round(pts * r)} pts</div></div>`).join('');
+  const base = risk1 > 0 ? risk1 : splitRisk;
+  $('calc-targets').innerHTML = [1.0, 1.3, 1.5].map(r => `<div class="target-pill"><div class="data-label">${r.toFixed(1)}R Target</div><div class="mono-num" style="color:var(--tertiary); font-weight:600;">+${moneyC(base * r)}</div><div class="acct-sub">+${stopText(inst, Math.round(ticks * r))}</div></div>`).join('');
 
   const note = $('calc-notice');
   const limitText = maxContracts ? ` ${maxContracts.tiered ? 'Limit at this account\'s current scaling level' : 'Plan limit'}: ${maxContracts.minis} minis or ${maxContracts.micros} micros.` : ' No contract limit is in the rules file for this plan.';
+  const anyCapped = prim.capped || (split && split.capped);
   if (blocked) note.innerHTML = `<div class="inline-notice notice-error">${esc(blocked)}</div>`;
   else if (cushion <= 0) note.innerHTML = `<div class="inline-notice notice-error">Zero cushion: no position. The account is at or below its loss line.</div>`;
-  else if (!isCarry && rawBudget < atk.mnqCost) note.innerHTML = `<div class="inline-notice notice-amber">Risk budget (${money(rawBudget)}) is below one MNQ stop (${money(atk.mnqCost)}). No position fits at this stop.</div>`;
-  else if (isCarry && minDayProfit > 0 && !carry.reachesMinimum) note.innerHTML = `<div class="inline-notice notice-amber">Carry size ${carry.contracts} MNQ at a ${pts}-point stop makes ${money(carry.bestCase)} at 1.5R, below this plan's ${money(minDayProfit)} qualifying day.</div>`;
-  else if (!isCarry && atk.capped) note.innerHTML = `<div class="inline-notice notice-amber">Size reduced to the plan's contract limit; the full risk budget cannot be used at this stop.${esc(limitText)}</div>`;
+  else if (isCarry && !carry.available) note.innerHTML = `<div class="inline-notice notice-amber">Carry days are sized in micros (method), and ${esc(inst.symbol)} is not a micro.${pair && pCarry.available ? ` The ${esc(pair.symbol)} size is shown beside it.` : ' Pick a micro contract or switch to Attack mode.'}</div>`;
+  else if (!isCarry && prim.contracts === 0 && (!split || split.micros === 0)) note.innerHTML = `<div class="inline-notice notice-amber">Risk budget (${money(rawBudget)}) is below one ${esc(inst.symbol)} stop (${moneyC(prim.cost)}). No position fits at this stop.</div>`;
+  else if (isCarry && minDayProfit > 0 && !carry.reachesMinimum) note.innerHTML = `<div class="inline-notice notice-amber">Carry size ${carry.contracts} ${esc(inst.symbol)} at a stop of ${stopText(inst, ticks)} makes ${moneyC(carry.bestCase)} at 1.5R, below this plan's ${money(minDayProfit)} qualifying day.</div>`;
+  else if (!isCarry && anyCapped) note.innerHTML = `<div class="inline-notice notice-amber">Size reduced to the plan's contract limit; the full risk budget cannot be used at this stop.${esc(limitText)}</div>`;
   else note.innerHTML = `<div class="inline-notice notice-cyan">${isCarry ? `Carry Mode: at most ${E.METHOD.CARRY_MAX_MICROS} micros (method).` : `Attack Mode: the method's day stop is target hit or 50% of cushion (${money(cushion * 0.5)}) spent.`}${esc(limitText)}</div>`;
+
+  renderInstruments(rawBudget, carryCushion, isCarry, minDayProfit, maxContracts);
+}
+
+/* Every instrument the person trades, each sized at its own saved stop, plus the picker. */
+function renderInstruments(rawBudget, carryCushion, isCarry, minDayProfit, maxContracts) {
+  const active = activeInst();
+  $('inst-sizes').innerHTML = myInstruments().map(i => {
+    const t = stopTicksFor(i);
+    const a = E.sizeInstrument(i, rawBudget, t, maxContracts), c = E.carryInstrument(i, carryCushion, appState.kFactor, t, minDayProfit, maxContracts);
+    const n = isCarry ? c.contracts : a.contracts;
+    const size = isCarry && !c.available ? 'micros only on carry days' : `${n} contract${n === 1 ? '' : 's'} · ${moneyC(n * a.cost)} at risk${!isCarry && a.capped ? ' · at plan limit' : ''}`;
+    return `<button type="button" class="inst-row ${i === active ? 'is-active' : ''}" aria-pressed="${i === active}" title="Use ${esc(i.symbol)} in the calculator" onclick="onCalcInstrumentChange('${esc(i.symbol)}')">
+      <span class="inst-sym">${esc(i.symbol)}</span>
+      <span class="acct-sub inst-stop">stop ${stopText(i, t)} · ${moneyC(a.cost)} / contract</span>
+      <span class="mono-num inst-size">${size}</span></button>`;
+  }).join('');
+  const mine = new Set(appState.instruments);
+  $('inst-picker').innerHTML = allInstruments().map(i => {
+    const custom = !E.INSTRUMENTS.includes(i);
+    return `<div class="inst-chip"><label><input type="checkbox" ${mine.has(i.symbol) ? 'checked' : ''} onchange="toggleInstrument('${esc(i.symbol)}', this.checked)">
+      <span><strong>${esc(i.symbol)}</strong> <span class="acct-sub">${esc(i.name)} · tick ${plainNum(i.tickSize)} = ${moneyC(i.tickValue)} · ${i.cls}</span></span></label>
+      ${custom ? `<button type="button" class="hwm-btn" onclick="removeCustomInstrument('${esc(i.symbol)}')">Delete</button>` : ''}</div>`;
+  }).join('');
 }
 
 /* ---------- rules panel ---------- */
@@ -2900,7 +3132,7 @@ function commit() { renderAll(); persistState(); }
 function parsed(val) { const n = Number(val); return val !== '' && val !== null && isFinite(n) ? n : null; }
 function usable(id) { const a = acctById(id); if (!a) return null; const c = ctx(a); return c.m ? c : null; }
 
-function setKFactor(k) { appState.kFactor = k; commit(); }
+function setKFactor(k) { appState.kFactor = clamp(Math.round(Number(k)) || 12, 3, 12); commit(); }
 
 function addAccount() {
   const entry = planEntry($('add-plan').value);
@@ -3088,9 +3320,51 @@ function syncCalcCushionFromNumber(val) {
   renderCalculator(); persistState();
 }
 function refreshStopDependents() { renderCalculator(); renderAccountsTable(); renderRotationMatrix(); persistState(); }
-function syncCalcStopFromSlider(val) { const v = parsed(val); if (v === null) return; appState.calcStopPoints = v; $('calc-stop-num').value = v; renderCalculator(); renderRotationMatrix(); appState.accounts.forEach(a => updateRowReadouts(a.id)); persistState(); }
-function syncCalcStopFromNumber(val) { const v = parsed(val); if (v === null) return; appState.calcStopPoints = clamp(v, 2, 200); refreshStopDependents(); }
-function applyStopPreset(pts) { appState.calcStopPoints = pts; refreshStopDependents(); }
+function syncCalcStop(val, fromSlider) {
+  const v = parsed(val); if (v === null) return;
+  const inst = activeInst();
+  appState.stops[inst.symbol] = appState.stopUnit === 'points' ? E.ticksFromPoints(inst, v) : E.cleanTicks(v);
+  if (fromSlider) { renderCalculator(); renderRotationMatrix(); appState.accounts.forEach(a => updateRowReadouts(a.id)); persistState(); }
+  else refreshStopDependents();
+}
+function applyStopPreset(ticks) { appState.stops[activeInst().symbol] = E.cleanTicks(ticks); refreshStopDependents(); }
+function setStopUnit(u) { appState.stopUnit = u === 'points' ? 'points' : 'ticks'; refreshStopDependents(); }
+function onCalcInstrumentChange(sym) { if (appState.instruments.includes(sym)) appState.calcInstrument = sym; refreshStopDependents(); }
+function instMessage(text, kind) { $('inst-msg').innerHTML = text ? `<div class="inline-notice ${kind || 'notice-cyan'}">${esc(text)}</div>` : ''; }
+function toggleInstrument(sym, on) {
+  if (!instBySym(sym)) return;
+  const list = appState.instruments.filter(x => x !== sym);
+  if (on) list.push(sym);
+  if (!list.length) { instMessage('Keep at least one instrument.', 'notice-amber'); renderCalculator(); return; }
+  const order = allInstruments().map(i => i.symbol);
+  appState.instruments = list.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  if (!appState.instruments.includes(appState.calcInstrument)) appState.calcInstrument = appState.instruments[0];
+  instMessage('');
+  refreshStopDependents();
+}
+function addCustomInstrument() {
+  const inst = { symbol: $('inst-sym').value.trim().toUpperCase(), name: 'Added by you', tickSize: Number($('inst-tick').value), tickValue: Number($('inst-val').value), cls: $('inst-cls').value === 'micro' ? 'micro' : 'mini' };
+  if (!/^[A-Z0-9]{1,8}$/.test(inst.symbol)) { instMessage('The symbol must be 1 to 8 letters or digits.', 'notice-error'); return; }
+  if (instBySym(inst.symbol)) { instMessage(`${inst.symbol} is already in the list.`, 'notice-amber'); return; }
+  if (!E.validInstrument(inst)) { instMessage('Tick size and tick value must both be numbers above zero.', 'notice-error'); return; }
+  if (appState.customInstruments.length >= 40) { instMessage('No room for more added instruments.', 'notice-amber'); return; }
+  appState.customInstruments.push(inst);
+  appState.instruments.push(inst.symbol);
+  appState.calcInstrument = inst.symbol;
+  $('inst-sym').value = ''; $('inst-tick').value = ''; $('inst-val').value = '';
+  instMessage(`${inst.symbol} added: one tick of ${plainNum(inst.tickSize)} is worth ${moneyC(inst.tickValue)}. Check both numbers against the exchange's contract page.`);
+  refreshStopDependents();
+}
+function removeCustomInstrument(sym) {
+  if (!appState.customInstruments.some(i => i.symbol === sym)) return;
+  if (appState.instruments.length === 1 && appState.instruments[0] === sym) { instMessage('Keep at least one instrument.', 'notice-amber'); return; }
+  appState.customInstruments = appState.customInstruments.filter(i => i.symbol !== sym);
+  appState.instruments = appState.instruments.filter(x => x !== sym);
+  delete appState.stops[sym];
+  if (appState.calcInstrument === sym) appState.calcInstrument = appState.instruments[0];
+  instMessage(`${sym} deleted.`);
+  refreshStopDependents();
+}
 
 function clearEventLog(btn) { if (!armTwoClick(btn, 'Confirm clear', 'Clear Log')) return; appState.events = []; renderLedger(); persistState(); }
 function handleResetPortfolio(btn) {
@@ -3156,13 +3430,15 @@ function cleanImportedState(raw) {
       targetOverride: typeof a.targetOverride === 'number' && isFinite(a.targetOverride) ? a.targetOverride : null
     });
   }
-  out.kFactor = raw.kFactor === 3 ? 3 : 12;
+  out.kFactor = raw.kFactor;
+  out.customInstruments = raw.customInstruments; out.instruments = raw.instruments; out.calcInstrument = raw.calcInstrument;
+  out.stops = raw.stops; out.stopUnit = raw.stopUnit;
+  if (typeof raw.calcStopPoints === 'number') out.calcStopPoints = raw.calcStopPoints;
   out.activeDayIndex = clamp(int(raw.activeDayIndex, 0), 0, 4);
   if (Array.isArray(raw.rotation) && raw.rotation.length === 5) out.rotation = raw.rotation.map(r => (seen.has(r) ? r : null));
   out.calcAccount = seen.has(raw.calcAccount) ? raw.calcAccount : 'custom';
   out.calcMode = ['auto', 'attack', 'carry'].includes(raw.calcMode) ? raw.calcMode : 'auto';
   out.calcCustomCushion = clamp(num(raw.calcCustomCushion, 2000), 0, 1000000);
-  out.calcStopPoints = clamp(num(raw.calcStopPoints, 20), 1, 1000);
   out.passRatePct = clamp(num(raw.passRatePct, 56), 1, 100);
   out.deadlineSessions = clamp(int(raw.deadlineSessions, out.deadlineSessions), 0, 500);
   const maxId = out.accounts.reduce((m, a) => Math.max(m, Number(a.id.slice(1))), 0);
@@ -3185,6 +3461,7 @@ function cleanImportedState(raw) {
       if (ok) { const copy = {}; keys.forEach(k => { copy[k] = flat[k]; }); out.confirmed[id] = copy; }
     });
   }
+  normalizeState(out);
   return isValidState(out) ? out : null;
 }
 function backupNote(text, kind, actionsHtml) {
@@ -3244,6 +3521,7 @@ async function initApp() {
     try { saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || 'null'); } catch (err) { saved = null; }
   }
   if (isValidState(saved)) appState = saved;
+  normalizeState(appState);
   renderAll();
   if (!(window.notebookAppApi && typeof window.notebookAppApi.setAppState === 'function') && !storageWorks()) backupNote('This browser is not letting the page save data (private window or storage turned off). Anything you enter is lost when the tab closes; use Back Up before you leave.', 'notice-error');
   if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') window.notebookAppApi.notifyAppReady();
