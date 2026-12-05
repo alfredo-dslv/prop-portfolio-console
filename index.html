@@ -1182,6 +1182,22 @@
     .sec-chip.is-folded { color: var(--on-surface-variant); background: transparent; border-style: dashed; }
     .sec-chip.sec-all { background: transparent; color: var(--on-surface-variant); }
     @media (max-width: 640px) { .sec-nav { position: static; } .panel { scroll-margin-top: 8px; } }
+    /* compact summary cards */
+    .kpi-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-sm); }
+    .kpi-card { padding: var(--space-sm) var(--space-md); gap: 2px; cursor: pointer; min-width: 0; }
+    .kpi-card:hover { border-color: var(--outline); }
+    .kpi-card .data-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi-value { font-size: 1.25rem; line-height: 1.2; }
+    .kpi-delta { margin-top: 0; padding-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi-full { display: none; font-family: var(--font-label); font-size: var(--label-size); color: var(--on-surface-variant); padding-top: var(--space-xs); overflow-wrap: break-word; }
+    .kpi-full.positive { color: var(--tertiary); } .kpi-full.cyan { color: var(--primary); } .kpi-full.warning { color: var(--warning); } .kpi-full.negative { color: var(--error); }
+    .kpi-grid.is-open .kpi-full { display: block; }
+    .kpi-grid.is-open .kpi-delta { display: none; }
+    .kpi-grid.is-open .kpi-card .data-label { white-space: normal; }
+    .kpi-card.kpi-attack { border-color: var(--cyan-border, var(--primary)); background: var(--primary-container); }
+    .kpi-card.kpi-attack .data-label, .kpi-card.kpi-attack .kpi-value { color: var(--on-primary-container); }
+    @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     /* styled dropdowns (replace the browser's own select list) */
     .dd { position: relative; width: 100%; }
     .dd-native { display: none !important; }
@@ -1257,31 +1273,36 @@
     <div id="global-notice"></div>
 
     <section aria-label="Portfolio Key Performance Indicators">
-      <div class="kpi-grid">
-        <article class="kpi-card">
-          <span class="data-label">Total Profit vs Starting Balances</span>
+      <div class="kpi-grid" id="kpi-grid" title="Click a card to show or hide the details">
+        <article class="kpi-card" tabindex="0" role="button" aria-expanded="false">
+          <span class="data-label">Total Profit</span>
           <div class="kpi-value" id="kpi-total-equity">$0</div>
           <div class="kpi-delta" id="kpi-equity-delta"></div>
+          <div class="kpi-full" id="kpi-equity-delta-full"></div>
         </article>
-        <article class="kpi-card">
-          <span class="data-label">Total Active Cushion (Σ c)</span>
+        <article class="kpi-card" tabindex="0" role="button" aria-expanded="false">
+          <span class="data-label">Active Cushion (Σ c)</span>
           <div class="kpi-value" id="kpi-total-cushion">$0</div>
           <div class="kpi-delta" id="kpi-cushion-delta"></div>
+          <div class="kpi-full" id="kpi-cushion-delta-full"></div>
         </article>
-        <article class="kpi-card">
-          <span class="data-label">Funded Accounts With Locked Line</span>
-          <div class="kpi-value" id="kpi-locked-count">0 / 0</div>
+        <article class="kpi-card" tabindex="0" role="button" aria-expanded="false">
+          <span class="data-label">Locked Lines</span>
+          <div class="kpi-value" id="kpi-locked-count">$0</div>
           <div class="kpi-delta" id="kpi-locked-delta"></div>
+          <div class="kpi-full" id="kpi-locked-delta-full"></div>
         </article>
-        <article class="kpi-card">
-          <span class="data-label">Net Received (after split)</span>
+        <article class="kpi-card" tabindex="0" role="button" aria-expanded="false">
+          <span class="data-label">Net Received</span>
           <div class="kpi-value" id="kpi-cum-payouts">$0</div>
           <div class="kpi-delta" id="kpi-payouts-delta"></div>
+          <div class="kpi-full" id="kpi-payouts-delta-full"></div>
         </article>
-        <article class="kpi-card">
-          <span class="data-label" id="kpi-attack-label">Today's Attack Risk / Trade (c/k)</span>
+        <article class="kpi-card kpi-attack" tabindex="0" role="button" aria-expanded="false">
+          <span class="data-label" id="kpi-attack-label">Today Risk / Trade</span>
           <div class="kpi-value" id="kpi-attack-cap">$0</div>
-          <div class="kpi-delta cyan" id="kpi-attack-today"></div>
+          <div class="kpi-delta" id="kpi-attack-today"></div>
+          <div class="kpi-full" id="kpi-attack-today-full"></div>
         </article>
       </div>
     </section>
@@ -2648,31 +2669,34 @@ function renderKPIs() {
   const locked = funded.filter(c => c.m.isLocked && !c.m.isBlown).length;
   const netFlow = appState.cumulativePayouts - appState.totalFeesSpent;
 
-  $('kpi-total-equity').textContent = signed(total);
-  $('kpi-equity-delta').textContent = `Sum of balance minus starting balance · ${money(nominal)} nominal account size is the firms' capital, not yours`;
-  $('kpi-equity-delta').className = `kpi-delta ${total >= 0 ? 'positive' : 'negative'}`;
-  $('kpi-total-cushion').textContent = `${money(cushion)}`;
-  $('kpi-cushion-delta').textContent = alive.length ? `Avg ${money(cushion / alive.length)} across ${alive.length} active of ${appState.accounts.length}` : 'No active accounts';
-  $('kpi-cushion-delta').className = `kpi-delta ${alive.length === appState.accounts.length && alive.length > 0 ? 'positive' : 'warning'}`;
-  $('kpi-locked-count').textContent = `${locked} / ${funded.length}`;
-  $('kpi-locked-delta').textContent = funded.length ? `${funded.length - locked} funded still chased, static or blown` : 'No funded accounts yet';
-  $('kpi-locked-delta').className = 'kpi-delta cyan';
-  $('kpi-cum-payouts').textContent = `${money(appState.cumulativePayouts)}`;
-  $('kpi-payouts-delta').textContent = `Net cashflow: ${signed(netFlow)} (Fees: ${money(appState.totalFeesSpent)} · gross paid ${money(appState.cumulativeGross)})`;
-  $('kpi-payouts-delta').className = `kpi-delta ${netFlow >= 0 ? 'positive' : 'warning'}`;
+  /* Each card shows a short line; the full sentence is its tooltip and appears when the cards are opened. */
+  const kpi = (valueId, value, lineId, short, full, cls) => {
+    $(valueId).textContent = value;
+    const line = $(lineId), more = $(lineId + '-full');
+    line.textContent = short; line.className = `kpi-delta ${cls}`;
+    more.textContent = full; more.className = `kpi-full ${cls}`;
+    line.closest('.kpi-card').title = full;
+  };
+  const n = appState.accounts.length;
+  kpi('kpi-total-equity', signed(total), 'kpi-equity-delta', `vs ${money(nominal)} start`,
+    `Sum of balance minus starting balance. The ${money(nominal)} nominal account size is the firms' capital, not yours.`, total >= 0 ? 'positive' : 'negative');
+  kpi('kpi-total-cushion', money(cushion), 'kpi-cushion-delta', alive.length ? `${alive.length} of ${n} active` : 'No active accounts',
+    alive.length ? `Average ${money(cushion / alive.length)} across ${alive.length} active of ${n} account(s).` : 'No active accounts.', alive.length === n && alive.length > 0 ? 'positive' : 'warning');
+  kpi('kpi-locked-count', `${locked} / ${funded.length}`, 'kpi-locked-delta', funded.length ? `${funded.length - locked} not locked` : 'No funded yet',
+    funded.length ? `Funded accounts whose loss line is locked. ${funded.length - locked} funded still chased, static or blown.` : 'Funded accounts whose loss line is locked. No funded accounts yet.', 'cyan');
+  kpi('kpi-cum-payouts', money(appState.cumulativePayouts), 'kpi-payouts-delta', `Fees ${money(appState.totalFeesSpent)}`,
+    `Received after the firms' split. Net cashflow: ${signed(netFlow)} (fees ${money(appState.totalFeesSpent)}, gross paid ${money(appState.cumulativeGross)}).`, netFlow >= 0 ? 'positive' : 'warning');
 
   const day = WEEKDAYS[appState.activeDayIndex];
   const atk = acctById(todayAttackId());
   const c = atk ? ctx(atk) : null;
-  $('kpi-attack-label').textContent = `${day} Attack Risk / Trade (c/k)`;
-  if (!c) { $('kpi-attack-cap').textContent = '—'; $('kpi-attack-today').textContent = `No attack account set for ${day}`; $('kpi-attack-today').className = 'kpi-delta warning'; }
-  else if (!c.m) { $('kpi-attack-cap').textContent = '—'; $('kpi-attack-today').textContent = `${c.acct.name}: rules unavailable`; $('kpi-attack-today').className = 'kpi-delta negative'; }
-  else {
-    $('kpi-attack-cap').textContent = `${money(c.m.riskPerTrade)}`;
-    $('kpi-attack-today').textContent = c.m.isBlown ? `${c.acct.name} is blown: reassign today's attack`
-      : (c.m.dllHit ? `${c.acct.name}: daily loss limit reached` : `${c.acct.name} · k=${appState.kFactor} · method day stop at half cushion: ${money(c.m.cushion * E.METHOD.ATTACK_DAY_STOP_FRACTION)}`);
-    $('kpi-attack-today').className = `kpi-delta ${c.m.isBlown || c.m.dllHit ? 'negative' : 'cyan'}`;
-  }
+  $('kpi-attack-label').textContent = `${day} Risk / Trade`;
+  if (!c) kpi('kpi-attack-cap', '—', 'kpi-attack-today', 'No attack account', `No attack account is set for ${day}. Pick one in the rotation.`, 'warning');
+  else if (!c.m) kpi('kpi-attack-cap', '—', 'kpi-attack-today', 'Rules unavailable', `${c.acct.name}: rules unavailable.`, 'negative');
+  else if (c.m.isBlown) kpi('kpi-attack-cap', money(c.m.riskPerTrade), 'kpi-attack-today', 'Blown: reassign', `${c.acct.name} is blown: reassign today's attack.`, 'negative');
+  else if (c.m.dllHit) kpi('kpi-attack-cap', money(c.m.riskPerTrade), 'kpi-attack-today', 'Daily limit reached', `${c.acct.name}: daily loss limit reached.`, 'negative');
+  else kpi('kpi-attack-cap', money(c.m.riskPerTrade), 'kpi-attack-today', `${c.acct.name} · k = ${appState.kFactor}`,
+    `${day} attack risk per trade (cushion ÷ k) on ${c.acct.name}, k = ${appState.kFactor}. Method day stop at half the cushion: ${money(c.m.cushion * E.METHOD.ATTACK_DAY_STOP_FRACTION)}.`, 'cyan');
 }
 
 function regimeChip(m) {
@@ -3711,7 +3735,7 @@ function loadUiPrefs() {
   const c = saved && saved.collapsed && typeof saved.collapsed === 'object' ? saved.collapsed : {};
   SECTION_DEFS.forEach(d => { collapsedState[d[0]] = typeof c[d[0]] === 'boolean' ? c[d[0]] : d[2]; });
 }
-function saveUiPrefs() { try { window.localStorage.setItem(UI_KEY, JSON.stringify({ collapsed: collapsedState })); } catch (err) { /* storage unavailable */ } }
+function saveUiPrefs() { try { const cur = JSON.parse(window.localStorage.getItem(UI_KEY) || '{}') || {}; cur.collapsed = collapsedState; window.localStorage.setItem(UI_KEY, JSON.stringify(cur)); } catch (err) { /* storage unavailable */ } }
 function applySection(id) {
   const el = sectionEls[id]; if (!el) return;
   const folded = !!collapsedState[id];
@@ -3762,6 +3786,24 @@ function goToSection(id) {
   if (anchor) anchor.parentNode.insertBefore(nav, anchor);
   nav.querySelectorAll('[data-sec]').forEach(b => { sectionEls[b.dataset.sec].chip = b; });
   SECTION_DEFS.forEach(d => applySection(d[0]));
+})();
+
+/* ---------- Summary cards: one compact row; a click or Enter opens the full sentences ---------- */
+(function () {
+  const grid = document.getElementById('kpi-grid'); if (!grid) return;
+  let open = false;
+  try { open = JSON.parse(window.localStorage.getItem(UI_KEY) || '{}').kpiOpen === true; } catch (err) { open = false; }
+  const apply = () => {
+    grid.classList.toggle('is-open', open);
+    grid.querySelectorAll('.kpi-card').forEach(c => c.setAttribute('aria-expanded', open ? 'true' : 'false'));
+  };
+  const flip = () => {
+    open = !open; apply();
+    try { const cur = JSON.parse(window.localStorage.getItem(UI_KEY) || '{}') || {}; cur.kpiOpen = open; window.localStorage.setItem(UI_KEY, JSON.stringify(cur)); } catch (err) { /* storage unavailable */ }
+  };
+  grid.addEventListener('click', e => { if (e.target.closest('.kpi-card')) flip(); });
+  grid.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.kpi-card')) { e.preventDefault(); flip(); } });
+  apply();
 })();
   </script>
 </body>
