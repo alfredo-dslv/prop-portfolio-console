@@ -1336,7 +1336,9 @@
         </table>
       </div>
 
-      <div class="well add-account" id="add-account-box">
+      <div class="add-account" id="add-account-box">
+        <button type="button" class="btn" id="add-open" aria-expanded="false" aria-controls="add-form" onclick="setAddOpen(true)">+ Add account or challenge</button>
+        <div class="well" id="add-form">
         <div class="data-label">Add an account or challenge</div>
         <div class="add-grid">
           <label class="acct-sub">Plan (from the rules file)
@@ -1355,8 +1357,10 @@
             <input type="number" class="balance-input" id="add-fee" min="0" max="100000" step="1" placeholder="0">
           </label>
           <button type="button" class="btn btn-primary" onclick="addAccount()">Add Account</button>
+          <button type="button" class="btn" id="add-cancel" onclick="setAddOpen(false)">Cancel</button>
         </div>
         <div class="acct-sub" id="add-hint" style="margin-top:6px;"></div>
+        </div>
       </div>
     </section>
 
@@ -2856,7 +2860,18 @@ function updateRowReadouts(id) {
   row.cells[6].innerHTML = statusCellHtml(c.m);
 }
 
+/* The add form is always open while there are no accounts; after that it sits behind a button. */
+let addOpen = false;
+function setAddOpen(open) {
+  addOpen = !!open; renderAddForm();
+  if (addOpen) { const b = $('add-plan-btn') || $('add-plan'); if (b) b.focus(); } else { const b = $('add-open'); if (b && !b.hidden) b.focus(); }
+}
 function renderAddForm() {
+  const hasAccounts = appState.accounts.length > 0, showForm = !hasAccounts || addOpen;
+  $('add-form').hidden = !showForm;
+  $('add-open').hidden = showForm;
+  $('add-open').setAttribute('aria-expanded', showForm ? 'true' : 'false');
+  $('add-cancel').hidden = !hasAccounts;
   const sel = $('add-plan');
   const keep = sel.value;
   const usable = PLAN_LIST.filter(p => p.errors.length === 0);
@@ -3203,7 +3218,8 @@ function addAccount() {
   if (free >= 0) appState.rotation[free] = id;
   if (appState.calcAccount === 'custom') appState.calcAccount = id;
   if (fee > 0) { appState.totalFeesSpent += fee; logEvent('fee', name, -fee, `${entry.plan.firm} ${entry.plan.plan} ${fmt(entry.plan.size / 1000)}K added as ${acct.phase === 'eval' ? 'an evaluation' : 'a funded account'}`); }
-  $('add-name').value = '';
+  $('add-name').value = ''; $('add-fee').value = '';
+  addOpen = false;
   commit();
 }
 
