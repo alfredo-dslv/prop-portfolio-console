@@ -1198,6 +1198,17 @@
     .kpi-card.kpi-attack .data-label, .kpi-card.kpi-attack .kpi-value { color: var(--on-primary-container); }
     @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 520px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    /* header: About link and panel */
+    .title-block { display: flex; flex-direction: column; gap: var(--space-xs); }
+    .title-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); }
+    .about-link {
+      font-family: var(--font-label); font-size: var(--label-size); color: var(--primary); background: none;
+      border: 0; padding: 4px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+    }
+    .about-link:hover { color: var(--on-surface); }
+    .about-panel { grid-column: 1 / -1; }
+    .about-panel p { margin: 4px 0 var(--space-md); max-width: 90ch; }
+    .about-panel p:last-child { margin-bottom: 0; }
     /* styled dropdowns (replace the browser's own select list) */
     .dd { position: relative; width: 100%; }
     .dd-native { display: none !important; }
@@ -1243,11 +1254,12 @@
 <body>
   <main class="page-grid">
     <header class="page-header">
-      <div>
+      <div class="title-block">
         <h1 class="title">Prop Portfolio Console</h1>
-        <p class="subhead">
-          Any mix of prop firms and plans. Each account is computed from its own plan's rules (drawdown type, lock, payout rules), which are fetched from the firm's official pages into a rules file and shown below with their sources. Sizing (c ÷ k), attack/carry rotation and payout targets come from the trading method, not from the firms.
-        </p>
+        <div class="title-meta">
+          <button type="button" class="about-link" id="about-toggle" aria-expanded="false" aria-controls="about-panel">About</button>
+          <span class="acct-sub" title="Your accounts and settings never leave this browser. Use Back Up to keep a copy.">Saved in this browser only</span>
+        </div>
       </div>
       <div class="header-controls">
         <div class="control-group">
@@ -1267,7 +1279,14 @@
         <button type="button" class="btn" id="btn-reset-all" data-armed="false" onclick="handleResetPortfolio(this)">Reset All</button>
       </div>
     </header>
-    <div class="privacy-line acct-sub">Your accounts and settings are stored only in this browser on this device. Nobody else can see them, and they do not follow you to another browser or device. Use Back Up to keep a copy or move them; clearing this browser's site data erases them.</div>
+    <div class="well about-panel" id="about-panel" hidden>
+      <div class="data-label">What this page does</div>
+      <p class="acct-sub">Any mix of prop firms and plans. Each account is computed from its own plan's rules (drawdown type, lock, payout rules), which are fetched from the firm's official pages into a rules file and shown below with their sources. Sizing (c ÷ k), attack/carry rotation and payout targets come from the trading method, not from the firms.</p>
+      <div class="data-label">Your data</div>
+      <p class="acct-sub">Your accounts and settings are stored only in this browser on this device. Nobody else can see them, and they do not follow you to another browser or device. Use Back Up to keep a copy or move them; clearing this browser's site data erases them.</p>
+      <div class="data-label">Not advice</div>
+      <p class="acct-sub">The numbers are arithmetic on rules as of each plan's fetch date. Firms change them, and the firm's own dashboard is final.</p>
+    </div>
     <div id="backup-status" aria-live="polite"></div>
 
     <div id="global-notice"></div>
@@ -3820,6 +3839,19 @@ function goToSection(id) {
   grid.addEventListener('click', e => { if (e.target.closest('.kpi-card')) flip(); });
   grid.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.kpi-card')) { e.preventDefault(); flip(); } });
   apply();
+})();
+
+/* ---------- About panel: open on a person's first visit, then behind the About link ---------- */
+(function () {
+  const btn = document.getElementById('about-toggle'), panel = document.getElementById('about-panel');
+  if (!btn || !panel) return;
+  const prefs = () => { try { return JSON.parse(window.localStorage.getItem(UI_KEY) || '{}') || {}; } catch (err) { return {}; } };
+  const remember = () => { try { const cur = prefs(); cur.aboutSeen = true; window.localStorage.setItem(UI_KEY, JSON.stringify(cur)); } catch (err) { /* storage unavailable */ } };
+  let open = prefs().aboutSeen !== true;
+  const apply = () => { panel.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); btn.textContent = open ? 'Hide about' : 'About'; };
+  btn.addEventListener('click', () => { open = !open; apply(); });
+  apply();
+  if (open) remember();   /* shown once; closed from the next visit on */
 })();
   </script>
 </body>
