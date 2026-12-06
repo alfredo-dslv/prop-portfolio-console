@@ -1209,6 +1209,10 @@
     .about-panel { grid-column: 1 / -1; }
     .about-panel p { margin: 4px 0 var(--space-md); max-width: 90ch; }
     .about-panel p:last-child { margin-bottom: 0; }
+    .cloud-actions { margin: 0 0 var(--space-md); }
+    .cloud-diff { margin: 6px 0; }
+    .btn-warn { border-color: var(--error, #c0392b); }
+    #cloud-status .confirm-actions { flex-wrap: wrap; margin: 6px 0 0; display: flex; }
     /* styled dropdowns (replace the browser's own select list) */
     .dd { position: relative; width: 100%; }
     .dd-native { display: none !important; }
@@ -1258,7 +1262,7 @@
         <h1 class="title">Prop Portfolio Console</h1>
         <div class="title-meta">
           <button type="button" class="about-link" id="about-toggle" aria-expanded="false" aria-controls="about-panel">About</button>
-          <span class="acct-sub" title="Your accounts and settings never leave this browser. Use Back Up to keep a copy.">Saved in this browser only</span>
+          <span class="acct-sub" id="save-where" title="Your accounts and settings never leave this browser. Sign in to sync, or use Back Up to keep a copy.">Saved in this browser only</span>
         </div>
       </div>
       <div class="header-controls">
@@ -1273,17 +1277,21 @@
         </div>
         <button type="button" class="btn btn-primary" id="btn-close-session" title="Record every account's end-of-day balance and move to the next weekday" onclick="closeSessionAll()">Close Session (All)</button>
         <button type="button" class="btn" onclick="exportPortfolioCsv()">Export CSV</button>
+        <button type="button" class="btn" id="cloud-btn" aria-controls="cloud-panel" aria-expanded="false" onclick="cloudButton()">Sign in to sync</button>
         <button type="button" class="btn" title="Save all your accounts and settings to a file" onclick="backupData()">Back Up</button>
         <button type="button" class="btn" title="Load a backup file made by this page" onclick="document.getElementById('restore-file').click()">Restore</button>
         <input type="file" id="restore-file" accept="application/json,.json" hidden onchange="restoreFromFile(this)">
         <button type="button" class="btn" id="btn-reset-all" data-armed="false" onclick="handleResetPortfolio(this)">Reset All</button>
       </div>
     </header>
+    <div id="cloud-status" aria-live="polite"></div>
+    <div class="well about-panel" id="cloud-panel" hidden></div>
     <div class="well about-panel" id="about-panel" hidden>
       <div class="data-label">What this page does</div>
       <p class="acct-sub">Any mix of prop firms and plans. Each account is computed from its own plan's rules (drawdown type, lock, payout rules), which are fetched from the firm's official pages into a rules file and shown below with their sources. Sizing (c ÷ k), attack/carry rotation and payout targets come from the trading method, not from the firms.</p>
       <div class="data-label">Your data</div>
-      <p class="acct-sub">Your accounts and settings are stored only in this browser on this device. Nobody else can see them, and they do not follow you to another browser or device. Use Back Up to keep a copy or move them; clearing this browser's site data erases them.</p>
+      <p class="acct-sub">Unless you sign in, your accounts and settings are stored only in this browser on this device: nobody else can see them, they do not follow you to another browser, and clearing this browser's site data erases them. Use Back Up to keep a copy.</p>
+      <p class="acct-sub">Signing in with Google is optional. It keeps a copy in a cloud database (Google Firebase) so the same data appears in every browser and device where you sign in. Other users cannot open your copy; the person who runs this site has administrator access to that database and can see the email address of each person who signs in. The sign-in code is loaded from Google only when you point at or press the sign-in button. "Delete my cloud data" removes it. No firm passwords are ever stored.</p>
       <div class="data-label">Not advice</div>
       <p class="acct-sub">The numbers are arithmetic on rules as of each plan's fetch date. Firms change them, and the firm's own dashboard is final.</p>
     </div>
@@ -2646,6 +2654,7 @@ async function persistState() {
     return;
   }
   try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (err) { /* storage unavailable */ }
+  if (typeof cloudLocalChanged === 'function') cloudLocalChanged();
 }
 function isValidState(s) {
   const num = v => typeof v === 'number' && isFinite(v);
@@ -3459,7 +3468,7 @@ function removeCustomInstrument(sym) {
 
 function clearEventLog(btn) { if (!armTwoClick(btn, 'Confirm clear', 'Clear Log')) return; appState.events = []; renderLedger(); persistState(); }
 function handleResetPortfolio(btn) {
-  if (!armTwoClick(btn, 'Confirm: remove all accounts', 'Reset All')) return;
+  if (!armTwoClick(btn, cloudSignedIn() ? 'Confirm: remove all accounts here, in the cloud and in your other browsers' : 'Confirm: remove all accounts', 'Reset All')) return;
   const confirmed = appState.confirmed;
   appState = buildFreshStartState();
   appState.confirmed = confirmed;
@@ -3587,11 +3596,12 @@ function restoreFromFile(input) {
     if (!next) { backupNote('That file is not a backup from this page, or it is damaged. Nothing was changed.', 'notice-error'); return; }
     if (!appState.accounts.length && !appState.events.length) { applyRestore(next); return; }
     pendingRestore = next;
-    backupNote(`Restoring replaces what is on this page now (${appState.accounts.length} account(s)) with the backup (${next.accounts.length} account(s)). This cannot be undone.`, 'notice-error',
+    backupNote(`Restoring replaces what is on this page now (${appState.accounts.length} account(s)) with the backup (${next.accounts.length} account(s)).${cloudSignedIn() ? ' Because you are signed in, it also replaces your cloud copy and the data in your other signed-in browsers.' : ''} This cannot be undone.`, 'notice-error',
       `<span class="confirm-actions"><button type="button" class="btn btn-sm" onclick="applyRestore(pendingRestore)">Replace</button><button type="button" class="btn btn-sm" onclick="cancelRestore()">Cancel</button></span>`);
   };
   reader.readAsText(file);
 }
+function cloudSignedIn() { return typeof cloud !== 'undefined' && !!cloud.user; }
 function cancelRestore() { pendingRestore = null; backupNote(''); }
 function applyRestore(next) {
   if (!next) return;
@@ -3852,6 +3862,471 @@ function goToSection(id) {
   btn.addEventListener('click', () => { open = !open; apply(); });
   apply();
   if (open) remember();   /* shown once; closed from the next visit on */
+})();
+  </script>
+  <script>
+/* ---------- Cloud sync: decisions ----------
+   No page code and no Firebase code here, so every rule below is tested in Node (test-sync.js).
+
+   One record per signed-in person: { rev, state } where state is the whole dashboard as text.
+   The server refuses any save whose rev is not exactly the stored rev + 1 (cloud/firestore.rules).
+
+   Whether a side "changed" is decided by content, not by revision numbers: `base` is a fingerprint
+   of the last state this tab and the cloud agreed on.
+     local == base, cloud != base  -> take the cloud copy
+     local != base, cloud == base  -> save to the cloud
+     both differ from base         -> ask the person; never overwrite silently
+   `base` is kept in memory per tab; the stored copy is read once at start. */
+(function (root) {
+  'use strict';
+  const MAX_STATE = 400000;
+
+  function fnv(str, seed) {
+    let h = seed >>> 0;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16);
+  }
+  function fingerprint(str) { return str.length + ':' + fnv(str, 0x811c9dc5) + ':' + fnv(str, 0x1b873593); }
+
+  function isDenied(err) {
+    const c = err && (err.code || '');
+    return c === 'permission-denied' || c === 'failed-precondition' || c === 'invalid-argument' || c === 'unauthenticated';
+  }
+
+  /* o: { uid, adapter{read,write,remove,listen}, store{get,set}, getLocal() -> text, clean(text) -> text|null,
+          isBlank(text) -> bool, applyRemote(text) -> bool, ask(question|null), status(code),
+          signOut(), debounceMs, setTimer, clearTimer } */
+  function createSession(o) {
+    const setT = o.setTimer || setTimeout, clearT = o.clearTimer || clearTimeout;
+    const debounceMs = o.debounceMs == null ? 1500 : o.debounceMs;
+    const saved = o.store.get() || {};
+    let linked = !saved.uid ? 'none' : (saved.uid === o.uid ? 'same' : 'other');
+    let base = linked === 'same' ? (saved.base || null) : null;
+    let rev = 0, ready = false, stopped = false, writing = false, sent = null;
+    let queued = null, question = null, paused = null, denied = 0, timer = null, slow = null, unsub = null;
+    let statusCode = 'connecting';
+
+    function setStatus(code) { statusCode = code; o.status(code); }
+    function remember() { linked = 'same'; o.store.set({ uid: o.uid, base: base }); }
+    function schedule(ms) { if (timer) clearT(timer); timer = setT(() => { timer = null; tick(); }, ms); }
+
+    function readable(r) {
+      if (!r.exists) return '';
+      if (typeof r.state !== 'string' || !Number.isInteger(r.rev) || r.rev < 1) return null;
+      return o.clean(r.state);
+    }
+
+    function onRemote(r) {
+      if (stopped) return;
+      if (writing || question) { queued = r; return; }
+      reconcile(r);
+    }
+
+    function reconcile(r) {
+      queued = null;
+      const rc = readable(r);
+      if (rc === null) { paused = 'unreadable'; setStatus('unreadable'); return; }
+      paused = null;
+      rev = r.exists ? r.rev : 0;
+      ready = true;
+      const local = o.getLocal();
+      if (local === null) { setStatus('local-bad'); return; }
+      if (linked !== 'same') {
+        if (!r.exists) {
+          if (linked === 'none' || o.isBlank(local)) return push(local);
+          return askQ({ kind: 'other-upload', local: local });
+        }
+        if (rc === local) return settle(local);
+        if (o.isBlank(local)) return adopt(rc);
+        return askQ({ kind: 'first', local: local, remote: rc });
+      }
+      /* This browser was linked and the record is gone: another browser deleted it. Re-creating it
+         without asking would undo that delete. */
+      if (!r.exists) return askQ({ kind: 'deleted', local: local });
+      if (rc === local) return settle(local);
+      const localChanged = fingerprint(local) !== base, remoteChanged = fingerprint(rc) !== base;
+      if (!localChanged && remoteChanged) return adopt(rc);
+      if (localChanged && !remoteChanged) return push(local);
+      return askQ({ kind: 'conflict', local: local, remote: rc });
+    }
+
+    function settle(local) { base = fingerprint(local); remember(); denied = 0; setStatus('synced'); }
+
+    function adopt(rc) {
+      const before = base, wasLinked = linked;
+      base = fingerprint(rc);
+      if (!o.applyRemote(rc)) { base = before; linked = wasLinked; paused = 'unreadable'; setStatus('unreadable'); return; }
+      remember(); denied = 0;
+      setStatus('updated');
+    }
+
+    function push(local) {
+      if (local === null) { setStatus('local-bad'); return; }
+      if (local.length > MAX_STATE) { setStatus('too-big'); return; }
+      writing = true; sent = local;
+      const next = rev + 1;
+      setStatus('saving');
+      slow = setT(() => { slow = null; if (writing && !stopped) setStatus('waiting'); }, 8000);
+      o.adapter.write(next, local).then(() => {
+        if (slow) { clearT(slow); slow = null; }
+        writing = false;
+        if (stopped) return;
+        rev = next; base = fingerprint(sent); remember(); denied = 0;
+        setStatus('synced');
+        afterWrite();
+      }, err => {
+        if (slow) { clearT(slow); slow = null; }
+        writing = false;
+        if (stopped) return;
+        if (isDenied(err)) {
+          /* "Refused" has several causes (stale revision, signed out, bad shape). Read the cloud
+             copy again and decide from what is really there. */
+          denied++;
+          if (denied > 2) { paused = 'refused'; setStatus('refused'); return; }
+          refresh();
+        } else {
+          setStatus('offline');
+          schedule(15000);
+        }
+      });
+    }
+
+    function afterWrite() {
+      if (queued) { const r = queued; reconcile(r); return; }
+      if (o.getLocal() !== sent) schedule(debounceMs);
+    }
+
+    function refresh() {
+      o.adapter.read().then(r => { if (!stopped && !writing && !question) reconcile(r); else if (!stopped) queued = r; },
+        () => { if (!stopped) { setStatus('offline'); schedule(15000); } });
+    }
+
+    function tick() {
+      if (stopped || paused || question || writing) return;
+      if (!ready) { refresh(); return; }
+      const local = o.getLocal();
+      if (local === null) { setStatus('local-bad'); return; }
+      if (linked !== 'same' || fingerprint(local) !== base) {
+        if (linked !== 'same') { refresh(); return; }
+        push(local);
+      } else if (statusCode === 'offline') setStatus('synced');
+    }
+
+    function askQ(q) { question = q; setStatus('ask'); o.ask(q); }
+
+    /* choice: 'local' (keep this browser's data), 'cloud' (take the cloud copy), 'stop' (sign out). */
+    function answer(choice) {
+      const q = question;
+      if (!q || stopped) return;
+      if (choice === 'stop') { question = null; o.ask(null); o.signOut(); return; }
+      if (choice === 'cloud' && (q.kind === 'deleted' || q.kind === 'other-upload')) return;
+      /* Always act on a fresh read: the cloud copy may have moved while the question was open. */
+      o.adapter.read().then(r => {
+        if (stopped) return;
+        const rc = readable(r);
+        question = null; queued = null; o.ask(null);
+        if (rc === null) { paused = 'unreadable'; setStatus('unreadable'); return; }
+        rev = r.exists ? r.rev : 0;
+        if (choice === 'cloud') {
+          if (!r.exists) return askQ({ kind: 'deleted', local: o.getLocal() });
+          return adopt(rc);
+        }
+        linked = 'same'; denied = 0;
+        push(o.getLocal());
+      }, () => { if (!stopped) setStatus('offline'); });
+    }
+
+    function localChanged() {
+      if (stopped || !ready || paused || question) return;
+      schedule(debounceMs);
+    }
+
+    function start() {
+      setStatus('connecting');
+      unsub = o.adapter.listen(onRemote, () => { if (!stopped) setStatus('offline'); });
+      slow = setT(() => { slow = null; if (!ready && !stopped && !paused) setStatus('offline'); }, 10000);
+    }
+
+    function stop() {
+      stopped = true;
+      if (timer) clearT(timer);
+      if (slow) clearT(slow);
+      if (unsub) { try { unsub(); } catch (e) { /* already closed */ } }
+      timer = slow = unsub = null;
+    }
+
+    /* Deletes the cloud record and forgets the link, so this browser does not offer to re-upload. */
+    function removeCloud() {
+      return o.adapter.remove().then(() => { stop(); o.store.set(null); });
+    }
+
+    return { start, stop, answer, localChanged, removeCloud, flush: tick,
+      info: () => ({ status: statusCode, rev: rev, linked: linked, question: question, paused: paused, writing: writing }) };
+  }
+
+  /* The only place that talks to Firestore. `fs` is the Firestore module, so the same code runs
+     in the page (loaded from Google's CDN) and in the emulator tests (npm package). */
+  function firestoreAdapter(fs, db, uid) {
+    const ref = fs.doc(db, 'users', uid);
+    const norm = snap => { if (!snap.exists()) return { exists: false }; const d = snap.data(); return { exists: true, rev: d.rev, state: d.state }; };
+    return {
+      read: () => fs.getDocFromServer(ref).then(norm),
+      write: (rev, state) => fs.setDoc(ref, { rev: rev, state: state, updatedAt: fs.serverTimestamp() }),
+      remove: () => fs.deleteDoc(ref),
+      /* Only confirmed server data counts: the local echo of an unsent save, and cached copies, are skipped. */
+      listen: (cb, onErr) => fs.onSnapshot(ref, { includeMetadataChanges: true },
+        snap => { if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return; cb(norm(snap)); }, onErr)
+    };
+  }
+
+  const api = { MAX_STATE, fingerprint, isDenied, createSession, firestoreAdapter };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.PropSync = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+  </script>
+  <script>
+/* ---------- Cloud sync: the page side ----------
+   Optional. Signed out, nothing here runs and no code is loaded from Google; the page works from
+   this browser's storage exactly as before. Signed in, the whole dashboard state is kept in one
+   record per person and followed across browsers. Decisions live in sync-core.js. */
+const CLOUD_CONFIG = {
+  apiKey: 'AIzaSyCrDK7xOf0k3U-u1R8NuEkx-KOY6HDnZfg',
+  authDomain: 'prop-portfolio-console.firebaseapp.com',
+  projectId: 'prop-portfolio-console',
+  storageBucket: 'prop-portfolio-console.firebasestorage.app',
+  messagingSenderId: '731648150949',
+  appId: '1:731648150949:web:0e23f93723e9e08a8bac4c'
+};
+const CLOUD_SDK = 'https://www.gstatic.com/firebasejs/12.19.0/';
+const CLOUD_KEY = 'prop-console-cloud';
+/* Local testing only: on localhost, ?emu=name uses the Firebase emulators and a made-up person. */
+const CLOUD_EMU = (() => {
+  try {
+    if (!['localhost', '127.0.0.1'].includes(window.location.hostname)) return null;
+    const v = new URLSearchParams(window.location.search).get('emu');
+    return v && /^[a-z0-9]{1,20}$/.test(v) ? v : null;
+  } catch (err) { return null; }
+})();
+const cloudHosted = !!(window.notebookAppApi && typeof window.notebookAppApi.setAppState === 'function');
+
+const cloud = { fb: null, loading: null, user: null, session: null, status: 'off', question: null, note: '', noteKind: '', panelOpen: false, lastSync: null, deleteArmed: false };
+
+function cloudMeta() { try { return JSON.parse(window.localStorage.getItem(CLOUD_KEY) || 'null') || {}; } catch (err) { return {}; } }
+function cloudSetMeta(patch) {
+  try { const cur = cloudMeta(); Object.assign(cur, patch); window.localStorage.setItem(CLOUD_KEY, JSON.stringify(cur)); } catch (err) { /* storage unavailable */ }
+}
+/* The same field-by-field cleaning as Restore, used on both sides so two copies of the same data compare equal. */
+function cloudCanon(obj) { const c = cleanImportedState(JSON.parse(JSON.stringify(obj))); return c ? JSON.stringify(c) : null; }
+/* null when this browser's own data does not pass the cleaning; it is then never uploaded. */
+function cloudLocalText() { try { return cloudCanon(appState); } catch (err) { return null; } }
+function cloudCleanText(text) { try { return cloudCanon(JSON.parse(text)); } catch (err) { return null; } }
+function cloudIsBlank(text) { try { const o = JSON.parse(text); return !o.accounts.length && !o.events.length; } catch (err) { return false; } }
+function cloudApply(text) {
+  let next = null;
+  try { next = cleanImportedState(JSON.parse(text)); } catch (err) { next = null; }
+  if (!next) return false;
+  appState = next; pendingRestore = null; pendingEdit = null; openDetails.clear();
+  commit();
+  return true;
+}
+/* Called by persistState() after every local save. */
+function cloudLocalChanged() { if (cloud.session) cloud.session.localChanged(); }
+
+function cloudLoad() {
+  if (cloud.fb) return Promise.resolve(cloud.fb);
+  if (cloud.loading) return cloud.loading;
+  cloud.loading = Promise.all(['app', 'auth', 'firestore'].map(m => import(CLOUD_SDK + 'firebase-' + m + '.js'))).then(mods => {
+    const [appMod, auth, fs] = mods;
+    const app = appMod.initializeApp(CLOUD_EMU ? Object.assign({}, CLOUD_CONFIG, { projectId: 'demo-prop-console' }) : CLOUD_CONFIG);
+    const au = auth.getAuth(app), db = fs.getFirestore(app);
+    if (CLOUD_EMU) {
+      auth.connectAuthEmulator(au, 'http://127.0.0.1:9099', { disableWarnings: true });
+      fs.connectFirestoreEmulator(db, '127.0.0.1', 8923);
+    }
+    cloud.fb = { auth: auth, fs: fs, au: au, db: db };
+    auth.onAuthStateChanged(au, cloudOnUser);
+    return cloud.fb;
+  }).catch(err => { cloud.loading = null; throw err; });
+  return cloud.loading;
+}
+
+function cloudOnUser(user) {
+  if (cloud.session) { cloud.session.stop(); cloud.session = null; }
+  cloud.user = user || null; cloud.question = null; cloud.deleteArmed = false;
+  if (!user) { cloud.status = 'ready'; cloudSetMeta({ on: false }); renderCloud(); return; }
+  cloudSetMeta({ on: true });
+  cloud.status = 'connecting';
+  cloud.session = PropSync.createSession({
+    uid: user.uid,
+    adapter: PropSync.firestoreAdapter(cloud.fb.fs, cloud.fb.db, user.uid),
+    store: {
+      get: () => { const m = cloudMeta(); return m.uid ? { uid: m.uid, base: m.base } : null; },
+      set: m => cloudSetMeta(m ? { uid: m.uid, base: m.base } : { uid: null, base: null })
+    },
+    getLocal: cloudLocalText, clean: cloudCleanText, isBlank: cloudIsBlank, applyRemote: cloudApply,
+    ask: q => { cloud.question = q; renderCloud(); if (q) { const box = $('cloud-status'); if (box && box.scrollIntoView) box.scrollIntoView({ block: 'center' }); } },
+    status: code => {
+      cloud.status = code;
+      if (code === 'synced' || code === 'updated') cloud.lastSync = new Date();
+      if (code === 'updated') { cloud.note = 'Updated with changes saved from another browser.'; cloud.noteKind = 'notice-cyan'; }
+      else if (code !== 'ask') cloud.note = '';
+      renderCloud();
+    },
+    signOut: cloudSignOut
+  });
+  cloud.session.start();
+  renderCloud();
+}
+
+function cloudSay(text, kind) { cloud.note = text; cloud.noteKind = kind || 'notice-error'; renderCloud(); }
+
+/* Browsers only allow a sign-in window straight from a click. If Google's code is not loaded yet,
+   the first click loads it and the button then asks for one more click. */
+function cloudButton() {
+  if (cloud.user) { cloud.panelOpen = !cloud.panelOpen; cloud.deleteArmed = false; renderCloud(); return; }
+  if (!cloud.fb) {
+    cloud.status = 'loading'; renderCloud();
+    cloudLoad().then(() => { if (!cloud.user) { cloud.status = 'ready'; renderCloud(); } },
+      () => { cloud.status = 'off'; cloudSay('Could not load the sign-in code from Google. Check the connection (or a content blocker) and try again. Your data here is unaffected.'); });
+    return;
+  }
+  const f = cloud.fb;
+  let p;
+  if (CLOUD_EMU) p = f.auth.signInWithCredential(f.au, f.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: CLOUD_EMU, email: CLOUD_EMU + '@example.com', email_verified: true })));
+  else p = f.auth.signInWithPopup(f.au, new f.auth.GoogleAuthProvider());
+  p.catch(err => {
+    const c = (err && err.code) || '';
+    if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return;
+    if (c === 'auth/popup-blocked') cloudSay('The browser blocked the sign-in window. Allow pop-ups for this page and click Sign in again.');
+    else if (c === 'auth/unauthorized-domain') cloudSay('Sign-in is not enabled for this web address.');
+    else cloudSay('Sign-in did not complete (' + (c || 'unknown error') + '). Your data here is unaffected.');
+  });
+}
+function cloudPreload() { if (!cloud.fb && !cloud.loading && !cloudHosted) cloudLoad().then(() => { if (!cloud.user && cloud.status !== 'loading') { cloud.status = 'ready'; renderCloud(); } }, () => { /* shown on click */ }); }
+
+function cloudSignOut() {
+  if (cloud.session) { cloud.session.stop(); cloud.session = null; }
+  cloud.panelOpen = false; cloud.question = null;
+  cloudSetMeta({ on: false });
+  if (cloud.fb) cloud.fb.auth.signOut(cloud.fb.au).catch(() => { /* already signed out */ });
+  cloud.user = null; cloud.status = 'ready';
+  cloudSay('Signed out. This browser keeps its own copy of the data and no longer follows the cloud copy.', 'notice-cyan');
+}
+function cloudAnswer(choice) { if (cloud.session) cloud.session.answer(choice); }
+function cloudDelete() {
+  if (!cloud.session) return;
+  if (!cloud.deleteArmed) { cloud.deleteArmed = true; renderCloud(); return; }
+  const s = cloud.session;
+  s.removeCloud().then(() => {
+    cloud.session = null; cloud.deleteArmed = false;
+    cloudSignOut();
+    cloudSay('Your cloud copy was deleted and you are signed out. The data in this browser was not touched.', 'notice-cyan');
+  }, () => cloudSay('The cloud copy could not be deleted (no connection?). Nothing was changed.'));
+}
+
+function cloudSummary(text) { try { const o = JSON.parse(text); return o.accounts.length + ' account(s)'; } catch (err) { return 'unreadable'; } }
+/* Up to six lines saying where the two copies differ, so the choice is not made blind. */
+function cloudDiff(localText, remoteText) {
+  let l, r; try { l = JSON.parse(localText); r = JSON.parse(remoteText); } catch (err) { return []; }
+  const out = [], rm = new Map(r.accounts.map(a => [a.id, a])), lm = new Map(l.accounts.map(a => [a.id, a]));
+  l.accounts.forEach(a => {
+    const b = rm.get(a.id);
+    if (!b) { out.push(`${a.name}: only in this browser`); return; }
+    const parts = [];
+    if (a.balance !== b.balance) parts.push(`balance ${money(a.balance)} here, ${money(b.balance)} in the cloud`);
+    if (a.peak !== b.peak) parts.push(`peak ${money(a.peak)} here, ${money(b.peak)} in the cloud`);
+    if (a.lastClose !== b.lastClose) parts.push(`last close ${money(a.lastClose)} here, ${money(b.lastClose)} in the cloud`);
+    if (a.payoutCount !== b.payoutCount) parts.push(`payouts ${a.payoutCount} here, ${b.payoutCount} in the cloud`);
+    if (parts.length) out.push(`${a.name}: ${parts.join('; ')}`);
+  });
+  r.accounts.forEach(b => { if (!lm.has(b.id)) out.push(`${b.name}: only in the cloud copy`); });
+  if (!out.length) out.push('The accounts match; the difference is in settings, rotation or the event log.');
+  return out.length > 6 ? out.slice(0, 6).concat([`and ${out.length - 6} more`]) : out;
+}
+
+function cloudQuestionHtml(q) {
+  const btn = (choice, label) => `<button type="button" class="btn btn-sm" onclick="cloudAnswer('${choice}')">${label}</button>`;
+  let text = '', buttons = '', lines = [];
+  if (q.kind === 'first') {
+    text = `This browser has ${cloudSummary(q.local)} and your cloud copy has ${cloudSummary(q.remote)}, and they are different. Choose which to keep; the other is replaced and cannot be brought back. Use Back Up first if you are unsure.`;
+    lines = cloudDiff(q.local, q.remote);
+    buttons = btn('local', "Keep this browser's") + btn('cloud', 'Use the cloud copy') + btn('stop', 'Cancel sign-in');
+  } else if (q.kind === 'conflict') {
+    text = 'This browser and another one both changed your data since they last matched. Nothing has been overwritten. Choose which to keep; the other is replaced and cannot be brought back. Use Back Up first if you are unsure.';
+    lines = cloudDiff(q.local, q.remote);
+    buttons = btn('local', "Keep this browser's") + btn('cloud', 'Use the cloud copy');
+  } else if (q.kind === 'deleted') {
+    text = `Your cloud copy was deleted from another browser. This browser still has its own data (${cloudSummary(q.local)}).`;
+    buttons = btn('local', "Upload this browser's data again") + btn('stop', 'Stop syncing here');
+  } else if (q.kind === 'other-upload') {
+    text = `This browser holds data (${cloudSummary(q.local)}) that was last synced under a different sign-in, and this sign-in has no cloud copy yet. Upload this data to this sign-in?`;
+    buttons = btn('local', 'Upload it') + btn('stop', 'Cancel sign-in');
+  }
+  const list = lines.length ? `<ul class="note-list cloud-diff">${lines.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  return `<div class="inline-notice notice-error">${esc(text)}${list}<span class="confirm-actions">${buttons}</span></div>`;
+}
+
+const CLOUD_LABELS = {
+  off: 'Sign in to sync', loading: 'Loading…', ready: 'Sign in with Google', connecting: 'Connecting…', synced: 'Synced', updated: 'Synced',
+  saving: 'Saving…', waiting: 'Waiting for connection', offline: 'Offline', ask: 'Needs your answer', unreadable: 'Sync stopped',
+  'too-big': 'Sync stopped', refused: 'Sync stopped', 'local-bad': 'Sync stopped'
+};
+function renderCloud() {
+  const btn = $('cloud-btn'), where = $('save-where'), panel = $('cloud-panel'), box = $('cloud-status');
+  if (!btn) return;
+  if (cloudHosted) { btn.hidden = true; return; }
+  const signedIn = !!cloud.user;
+  btn.textContent = CLOUD_LABELS[cloud.status] || 'Sign in to sync';
+  btn.disabled = cloud.status === 'loading';
+  btn.setAttribute('aria-expanded', signedIn && cloud.panelOpen ? 'true' : 'false');
+  btn.title = signedIn ? 'Sync details, sign out, delete cloud copy' : 'Optional: keep your data in step across browsers and devices';
+  btn.classList.toggle('btn-warn', ['ask', 'unreadable', 'too-big', 'refused', 'local-bad'].includes(cloud.status));
+  if (where) {
+    where.textContent = signedIn ? 'Synced to your sign-in' : 'Saved in this browser only';
+    where.title = signedIn
+      ? 'Your accounts and settings are saved in this browser and in a cloud record only your sign-in can open.'
+      : 'Your accounts and settings never leave this browser. Sign in to sync, or use Back Up to keep a copy.';
+  }
+  if (panel) {
+    panel.hidden = !(signedIn && cloud.panelOpen);
+    if (!panel.hidden) {
+      const who = cloud.user.email || 'your Google account';
+      const when = cloud.lastSync ? cloud.lastSync.toLocaleTimeString() : 'not yet';
+      panel.innerHTML = `<div class="data-label">Sync</div>
+        <p class="acct-sub">Signed in as ${esc(who)}. Last matched with the cloud copy: ${esc(when)}. Changes save by themselves a moment after you make them and appear in your other signed-in browsers. Display choices such as folded sections stay per browser.</p>
+        <div class="confirm-actions cloud-actions">
+          <button type="button" class="btn btn-sm" onclick="cloudSignOut()">Sign out</button>
+          <button type="button" class="btn btn-sm" onclick="cloudDelete()">${cloud.deleteArmed ? 'Click again to delete the cloud copy' : 'Delete my cloud data'}</button>
+        </div>
+        <p class="acct-sub">Deleting removes the cloud copy only; the data in this browser stays. Signing out keeps both.</p>`;
+    }
+  }
+  if (box) {
+    let html = '';
+    if (cloud.question) html = cloudQuestionHtml(cloud.question);
+    else if (cloud.status === 'unreadable') html = `<div class="inline-notice notice-error">Your cloud copy cannot be read by this version of the page (it may have been saved by a newer version, or be damaged). Syncing has stopped and nothing was overwritten, here or in the cloud. Reload the page to get the newest version; if this stays, use Back Up, then "Delete my cloud data" and sign in again.</div>`;
+    else if (cloud.status === 'too-big') html = `<div class="inline-notice notice-error">Your data is too large to sync (the event log is the usual cause). It is still saved in this browser. Clear the log or use Back Up.</div>`;
+    else if (cloud.status === 'local-bad') html = `<div class="inline-notice notice-error">The data in this browser did not pass the page's own checks, so it was not sent to the cloud. Nothing was changed. Use Back Up, then reload the page.</div>`;
+    else if (cloud.status === 'refused') html = `<div class="inline-notice notice-error">The cloud refused to save, and re-checking did not explain why. Your data is still saved in this browser. Reload the page; if it repeats, sign out and in again.</div>`;
+    else if (cloud.note) html = `<div class="inline-notice ${cloud.noteKind}">${esc(cloud.note)}</div>`;
+    box.innerHTML = html;
+  }
+}
+
+(function cloudInit() {
+  const btn = $('cloud-btn');
+  if (!btn || cloudHosted) { renderCloud(); return; }
+  btn.addEventListener('pointerenter', cloudPreload);
+  btn.addEventListener('focus', cloudPreload);
+  btn.addEventListener('touchstart', cloudPreload, { passive: true });
+  window.addEventListener('online', () => { if (cloud.session) cloud.session.flush(); });
+  renderCloud();
+  /* Signed in last time in this browser: reconnect without a click. */
+  if (cloudMeta().on || CLOUD_EMU) {
+    cloud.status = 'connecting'; renderCloud();
+    cloudLoad().then(() => { if (!cloud.user && cloud.status === 'connecting') { /* auth state arrives via cloudOnUser */ } },
+      () => { cloud.status = 'off'; cloudSay('Could not reach the sync service, so this browser is showing its own copy. Reload to try again.'); });
+  }
 })();
   </script>
 </body>
