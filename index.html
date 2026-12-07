@@ -2262,7 +2262,7 @@ window.PROP_RULES_EMBEDDED = {
       phase: ph,
       balance: start, lastClose: start, peak: start,
       activeDays: 0, payoutCount: 0, lockedByPayout: false,
-      sessions: 0, closedToday: false, lineEdited: false,
+      sessions: 0, closedToday: false, lastCloseDate: null, lineEdited: false,
       cycleStart: start, cycleBestDay: 0, targetOverride: null
     };
   }
@@ -2418,7 +2418,9 @@ window.PROP_RULES_EMBEDDED = {
   }
 
   /* The end-of-day close: ratchets the peak, counts a qualifying day and a session. Once per session. */
-  function applyClose(acct, plan) {
+  /* A calendar date as YYYY-MM-DD, or null. The engine never reads the clock: the page passes the date. */
+  function cleanDate(d) { return typeof d === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d) ? d : null; }
+  function applyClose(acct, plan, dateStr) {
     var m = metrics(acct, plan, 1, null);
     if (m.isBlown || acct.closedToday) return false;
     var dayPnl = acct.balance - acct.lastClose;
@@ -2428,6 +2430,7 @@ window.PROP_RULES_EMBEDDED = {
     acct.lastClose = acct.balance;
     acct.sessions += 1;
     acct.closedToday = true;
+    acct.lastCloseDate = cleanDate(dateStr);
     return true;
   }
 
@@ -2566,6 +2569,7 @@ window.PROP_RULES_EMBEDDED = {
     carrySize: carrySize, attackSize: attackSize,
     INSTRUMENTS: INSTRUMENTS, DEFAULT_STOP_TICKS: DEFAULT_STOP_TICKS, MAX_STOP_TICKS: MAX_STOP_TICKS, validInstrument: validInstrument,
     cleanR: cleanR, breakEvenRate: breakEvenRate, DEFAULT_TARGET_R: DEFAULT_TARGET_R, MIN_TARGET_R: MIN_TARGET_R, MAX_TARGET_R: MAX_TARGET_R, METHOD_R_MIN: METHOD_R_MIN, METHOD_R_MAX: METHOD_R_MAX,
+    cleanDate: cleanDate,
     cleanTicks: cleanTicks, ticksFromPoints: ticksFromPoints, pointsFromTicks: pointsFromTicks, stopCost: stopCost,
     sizeInstrument: sizeInstrument, carryInstrument: carryInstrument, splitSize: splitSize, fmt: fmt, money: money, isHttps: isHttps, startBalance: startBalance, withinPct: withinPct
   };
@@ -2667,6 +2671,13 @@ function normalizeState(s) {
   return s;
 }
 function rText(r) { return `${(r === undefined ? appState.targetR : r).toFixed(1)}R`; }
+function todayIso() { const d = new Date(), pad = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+/* "Dec 7", with the year when it is not this year. Empty when no date was recorded. */
+function closeDateText(iso) {
+  const s = E.cleanDate(iso); if (!s) return '';
+  const p = s.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]);
+  return d.toLocaleDateString('en-US', p[0] === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+}
 function todayAttackId() { return appState.rotation[appState.activeDayIndex]; }
 
 async function persistState() {
@@ -2826,9 +2837,10 @@ function renderAccountsTable() {
 
     const withdrawBtn = m.canWithdraw ? `<button type="button" class="btn btn-sm btn-primary" onclick="recordPayout('${id}')">Withdraw ${money(m.potentialPayout)}</button>` : '';
     const passBtn = m.phase === 'eval' && !m.isBlown ? `<button type="button" class="btn btn-sm ${m.evalPassed ? 'btn-primary' : ''}" data-armed="false" onclick="markPassed('${id}', this)">Mark Passed</button>` : '';
+    const closedOn = closeDateText(acct.lastCloseDate);
     const closeBtn = m.isBlown ? '' : (acct.closedToday
-      ? `<button type="button" class="btn btn-sm" disabled title="Already closed for this session. Close Session (All) starts the next one.">Closed ✓</button>`
-      : `<button type="button" class="btn btn-sm" title="Record today's end-of-day balance for this account" onclick="closeAccountDay('${id}')">Close Day</button>`);
+      ? `<button type="button" class="btn btn-sm" disabled title="${closedOn ? `Closed on ${closedOn}.` : 'Already closed for this session; the date was not recorded.'} It stays closed until Close Session (All) starts the next session.">Closed ✓${closedOn ? ' ' + closedOn : ''}</button>`
+      : `<button type="button" class="btn btn-sm" title="Record today's end-of-day balance for this account.${closedOn ? ` Last closed on ${closedOn}.` : ''}" onclick="closeAccountDay('${id}')">Close Day${closedOn ? ` · last ${closedOn}` : ''}</button>`);
     const replaceBtn = `<button type="button" class="btn btn-sm ${m.isBlown ? 'btn-primary' : ''}" data-armed="false" onclick="replaceAccount('${id}', this)">Replace (${money(acct.fee)})</button>`;
 
     const maxPay = R.payout && R.payout.maxPayouts !== null ? ` / ${R.payout.maxPayouts}` : '';
@@ -3365,9 +3377,10 @@ function setField(id, field, val) {
 }
 function toggleDetails(id, open) { if (open) openDetails.add(id); else openDetails.delete(id); }
 
-function closeAccountDay(id) { const c = usable(id); if (c) E.applyClose(c.acct, c.plan); commit(); }
+function closeAccountDay(id) { const c = usable(id); if (c) E.applyClose(c.acct, c.plan, todayIso()); commit(); }
 function closeSessionAll() {
-  usableCtxs().forEach(c => E.applyClose(c.acct, c.plan));
+  const today = todayIso();
+  usableCtxs().forEach(c => E.applyClose(c.acct, c.plan, today));
   appState.accounts.forEach(a => { a.closedToday = false; });
   appState.activeDayIndex = (appState.activeDayIndex + 1) % 5;
   pendingEdit = null;
@@ -3558,7 +3571,7 @@ function cleanImportedState(raw) {
       phase: a.phase === 'eval' ? 'eval' : 'funded',
       balance: a.balance, lastClose: a.lastClose, peak: a.peak,
       activeDays: int(a.activeDays, 0), payoutCount: int(a.payoutCount, 0), lockedByPayout: a.lockedByPayout === true,
-      sessions: int(a.sessions, 0), closedToday: a.closedToday === true, lineEdited: a.lineEdited === true,
+      sessions: int(a.sessions, 0), closedToday: a.closedToday === true, lastCloseDate: E.cleanDate(a.lastCloseDate), lineEdited: a.lineEdited === true,
       cycleStart: a.cycleStart, cycleBestDay: a.cycleBestDay,
       targetOverride: typeof a.targetOverride === 'number' && isFinite(a.targetOverride) ? a.targetOverride : null
     });
