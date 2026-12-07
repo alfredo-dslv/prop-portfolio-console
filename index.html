@@ -1062,6 +1062,9 @@
     }
 
     /* additions */
+    .r-row { align-items: center; gap: 12px; }
+    .r-custom { display: inline-flex; align-items: center; gap: 6px; }
+    .r-custom input { width: 72px; }
     .close-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
     .close-row label { display: flex; align-items: center; gap: 6px; }
     .close-input { width: 92px; }
@@ -1430,7 +1433,7 @@
         <div class="panel-header">
           <div>
             <h2 class="section-title">Position Size Calculator</h2>
-            <p class="subhead">Dollar risk comes from the account's cushion; the stop distance is a chart decision. Sizes are capped at the plan's contract limit when the rules file has one.</p>
+            <p class="subhead">Dollar risk comes from the account's cushion; the stop distance is a chart decision; the target multiple (R) is your trade plan and never changes the size. Sizes are capped at the plan's contract limit when the rules file has one.</p>
           </div>
         </div>
         <div class="calc-form-grid">
@@ -1475,6 +1478,16 @@
           <div class="field field-full" id="calc-presets-field">
             <span class="data-label">Session Stop Presets · Nasdaq, method</span>
             <div class="preset-row" id="calc-presets"></div>
+          </div>
+          <div class="field field-full">
+            <label class="data-label" for="calc-r-num" id="calc-r-label">Target Multiple (R) · your trade plan</label>
+            <div class="preset-row r-row">
+              <div class="segmented" role="group" aria-labelledby="calc-r-label" id="calc-r-presets"></div>
+              <label class="acct-sub r-custom" for="calc-r-num">Custom
+                <input type="number" id="calc-r-num" class="balance-input close-input" min="0.5" max="5" step="0.1" value="1" onchange="setTargetR(this.value)">
+              </label>
+            </div>
+            <div class="acct-sub" id="calc-r-sub"></div>
           </div>
         </div>
         <div class="calc-outputs">
@@ -2484,6 +2497,8 @@ window.PROP_RULES_EMBEDDED = {
     { symbol: 'SI', name: 'Silver', tickSize: 0.005, tickValue: 25, cls: 'mini', pair: 'SIL' }
   ];
   var DEFAULT_STOP_TICKS = 40;
+  /* Target multiple (R): a trade-plan choice. The method teaches 1.0 to 1.5 (METHOD_R_MIN..MAX). */
+  var DEFAULT_TARGET_R = 1, MIN_TARGET_R = 0.5, MAX_TARGET_R = 5, METHOD_R_MIN = 1, METHOD_R_MAX = 1.5;
   var MAX_STOP_TICKS = 5000;
 
   function validInstrument(i) {
@@ -2517,14 +2532,17 @@ window.PROP_RULES_EMBEDDED = {
     return { contracts: n, cost: cost, risk: cents(n * cost), capped: capped, limit: limit };
   }
   /* Carry size (method): micros only, at most CARRY_MAX_MICROS, at least 1 while the cushion covers one stop. */
-  function carryInstrument(inst, cushion, kFactor, stopTicks, minDayProfit, maxContracts) {
-    var cost = stopCost(inst, stopTicks);
+  /* checkR: the target multiple one win is judged at; the method's CARRY_CHECK_R when not given. */
+  function cleanR(r) { return isNum(r) ? Math.min(MAX_TARGET_R, Math.max(MIN_TARGET_R, Math.round(r * 10) / 10)) : DEFAULT_TARGET_R; }
+  function breakEvenRate(r) { return 1 / (1 + r); }
+  function carryInstrument(inst, cushion, kFactor, stopTicks, minDayProfit, maxContracts, checkR) {
+    var cost = stopCost(inst, stopTicks), cr = isNum(checkR) && checkR > 0 ? checkR : METHOD.CARRY_CHECK_R;
     if (inst.cls !== 'micro') return { available: false, contracts: 0, cost: cost, risk: 0, bestCase: 0, reachesMinimum: false };
     var limit = METHOD.CARRY_MAX_MICROS, planLimit = classLimit(inst, maxContracts);
     if (planLimit !== null) limit = Math.min(limit, planLimit);
     var n = Math.floor((Math.floor(cushion / kFactor) + 1e-9) / cost);
     n = Math.min(limit, Math.max(cushion > cost ? 1 : 0, n));
-    var risk = cents(n * cost), best = cents(risk * METHOD.CARRY_CHECK_R);
+    var risk = cents(n * cost), best = cents(risk * cr);
     return { available: true, contracts: n, cost: cost, risk: risk, bestCase: best, reachesMinimum: best >= minDayProfit };
   }
   /* Minis first, then micros with what is left; a plan limit counts 10 micros as 1 mini. */
@@ -2547,6 +2565,7 @@ window.PROP_RULES_EMBEDDED = {
     computeLine: computeLine, metrics: metrics, applyBalance: applyBalance, applyClose: applyClose, applyPayout: applyPayout,
     carrySize: carrySize, attackSize: attackSize,
     INSTRUMENTS: INSTRUMENTS, DEFAULT_STOP_TICKS: DEFAULT_STOP_TICKS, MAX_STOP_TICKS: MAX_STOP_TICKS, validInstrument: validInstrument,
+    cleanR: cleanR, breakEvenRate: breakEvenRate, DEFAULT_TARGET_R: DEFAULT_TARGET_R, MIN_TARGET_R: MIN_TARGET_R, MAX_TARGET_R: MAX_TARGET_R, METHOD_R_MIN: METHOD_R_MIN, METHOD_R_MAX: METHOD_R_MAX,
     cleanTicks: cleanTicks, ticksFromPoints: ticksFromPoints, pointsFromTicks: pointsFromTicks, stopCost: stopCost,
     sizeInstrument: sizeInstrument, carryInstrument: carryInstrument, splitSize: splitSize, fmt: fmt, money: money, isHttps: isHttps, startBalance: startBalance, withinPct: withinPct
   };
@@ -2599,7 +2618,7 @@ function buildFreshStartState() {
   return {
     version: 3, kFactor: 12, activeDayIndex: 0, rotation: [null, null, null, null, null],
     calcAccount: 'custom', calcMode: 'auto', calcCustomCushion: 2000,
-    instruments: ['MNQ', 'NQ'], customInstruments: [], calcInstrument: 'MNQ', stops: {}, stopUnit: 'ticks',
+    instruments: ['MNQ', 'NQ'], customInstruments: [], calcInstrument: 'MNQ', stops: {}, stopUnit: 'ticks', targetR: E.DEFAULT_TARGET_R,
     passRatePct: 56, deadlineSessions: E.METHOD.DEFAULT_DEADLINE_SESSIONS,
     nextId: 1, accounts: [], events: [], totalFeesSpent: 0, cumulativePayouts: 0, cumulativeGross: 0,
     confirmed: {}
@@ -2644,8 +2663,10 @@ function normalizeState(s) {
   s.stops = stops; delete s.calcStopPoints;
   s.calcInstrument = list.includes(s.calcInstrument) ? s.calcInstrument : list[0];
   s.stopUnit = s.stopUnit === 'points' ? 'points' : 'ticks';
+  s.targetR = E.cleanR(s.targetR);
   return s;
 }
+function rText(r) { return `${(r === undefined ? appState.targetR : r).toFixed(1)}R`; }
 function todayAttackId() { return appState.rotation[appState.activeDayIndex]; }
 
 async function persistState() {
@@ -2753,10 +2774,10 @@ function riskCellHtml(c) {
   if (m.dllHit) return `<div class="mono-num" style="font-weight:600;">$0</div><div style="margin-top:4px;"><span class="status-chip chip-error">Daily loss limit reached</span></div>${dll}`;
   if (isAttack) return `<div class="mono-num" style="font-weight:600; color:var(--primary);">${money(m.riskPerTrade)}</div><div class="acct-sub">Full Attack</div>${dll}`;
   const inst = activeInst(), ticks = stopTicksFor(inst);
-  const carry = E.carryInstrument(inst, m.cushion, appState.kFactor, ticks, m.minDayProfit, m.maxContracts);
+  const carry = E.carryInstrument(inst, m.cushion, appState.kFactor, ticks, m.minDayProfit, m.maxContracts, appState.targetR);
   if (!carry.available) return `<div class="mono-num" style="font-weight:600;">—</div><div class="acct-sub">Carry day: the method sizes carry in micros, and ${esc(inst.symbol)} is not one. Pick a micro in the calculator.</div>${dll}`;
   const need = m.phase === 'funded' && m.minDays > 0 && !carry.reachesMinimum;
-  const warn = need ? `<div style="margin-top:4px;"><span class="status-chip chip-amber" title="At a stop of ${stopText(inst, ticks)}, ${carry.contracts} ${esc(inst.symbol)} makes ${moneyC(carry.bestCase)} at 1.5R">Short of ${money(m.minDayProfit)} at 1.5R</span></div>` : '';
+  const warn = need ? `<div style="margin-top:4px;"><span class="status-chip chip-amber" title="At a stop of ${stopText(inst, ticks)}, ${carry.contracts} ${esc(inst.symbol)} makes ${moneyC(carry.bestCase)} at ${rText()}">Short of ${money(m.minDayProfit)} at ${rText()}</span></div>` : '';
   return `<div class="mono-num" style="font-weight:600;">${moneyC(Math.min(carry.risk, m.riskPerTrade))}</div><div class="acct-sub">Carry: ${carry.contracts} ${esc(inst.symbol)} @ ${stopText(inst, ticks)}</div>${warn}${dll}`;
 }
 function statusCellHtml(m) {
@@ -2981,7 +3002,7 @@ function renderRotationMatrix() {
   body.innerHTML = cs.map(c => {
     const a = c.acct, m = c.m;
     const inst = activeInst();
-    const carry = m ? E.carryInstrument(inst, m.cushion, appState.kFactor, stopTicksFor(inst), m.minDayProfit, m.maxContracts) : null;
+    const carry = m ? E.carryInstrument(inst, m.cushion, appState.kFactor, stopTicksFor(inst), m.minDayProfit, m.maxContracts, appState.targetR) : null;
     const n = appState.rotation.filter(r => r === a.id).length;
     const cells = WEEKDAYS.map((d, i) => {
       const isAttack = appState.rotation[i] === a.id;
@@ -3058,7 +3079,7 @@ function renderCalculator() {
   if (budgetCap !== null) rawBudget = Math.min(rawBudget, Math.floor(budgetCap));
   const carryCushion = blocked ? 0 : cushion;
   const prim = E.sizeInstrument(inst, rawBudget, ticks, maxContracts);
-  const carry = E.carryInstrument(inst, carryCushion, appState.kFactor, ticks, minDayProfit, maxContracts);
+  const carry = E.carryInstrument(inst, carryCushion, appState.kFactor, ticks, minDayProfit, maxContracts, appState.targetR);
   const n1 = isCarry ? carry.contracts : prim.contracts;
   const risk1 = Math.round(n1 * prim.cost * 100) / 100;
 
@@ -3069,7 +3090,7 @@ function renderCalculator() {
   let pSize = null, pCarry = null, split = null, mini = null, micro = null;
   if (pair) {
     pSize = E.sizeInstrument(pair, rawBudget, pairTicks, maxContracts);
-    pCarry = E.carryInstrument(pair, carryCushion, appState.kFactor, pairTicks, minDayProfit, maxContracts);
+    pCarry = E.carryInstrument(pair, carryCushion, appState.kFactor, pairTicks, minDayProfit, maxContracts, appState.targetR);
     mini = inst.cls === 'mini' ? inst : pair; micro = inst.cls === 'mini' ? pair : inst;
     const miniTicks = mini === inst ? ticks : pairTicks, microTicks = micro === inst ? ticks : pairTicks;
     split = E.splitSize(mini, micro, rawBudget, miniTicks, microTicks, maxContracts);
@@ -3096,7 +3117,18 @@ function renderCalculator() {
   }
 
   const base = risk1 > 0 ? risk1 : splitRisk;
-  $('calc-targets').innerHTML = [1.0, 1.3, 1.5].map(r => `<div class="target-pill"><div class="data-label">${r.toFixed(1)}R Target</div><div class="mono-num" style="color:var(--tertiary); font-weight:600;">+${moneyC(base * r)}</div><div class="acct-sub">+${stopText(inst, Math.round(ticks * r))}</div></div>`).join('');
+  const R = appState.targetR, inMethod = R >= E.METHOD_R_MIN && R <= E.METHOD_R_MAX, targetTicks = Math.max(1, Math.round(ticks * R));
+  $('calc-r-presets').innerHTML = [1.0, 1.3, 1.5, 2.0].map(r => `<button type="button" class="seg-btn" aria-pressed="${Math.abs(r - R) < 1e-9}" onclick="setTargetR(${r})">${rText(r)}</button>`).join('');
+  const rBox = $('calc-r-num'); if (document.activeElement !== rBox) rBox.value = plainNum(R);
+  const rSub = $('calc-r-sub');
+  rSub.style.color = inMethod ? '' : 'var(--warning)';
+  rSub.textContent = inMethod ? `Inside the method's range of ${rText(E.METHOD_R_MIN)} to ${rText(E.METHOD_R_MAX)}. The target sits ${stopText(inst, targetTicks)} from entry.`
+    : R > E.METHOD_R_MAX ? `Above the method's range of ${rText(E.METHOD_R_MIN)} to ${rText(E.METHOD_R_MAX)}: fewer wins are needed, but a lower hit rate means longer losing streaks against the loss line.`
+    : `Below ${rText(E.METHOD_R_MIN)}: more than half the trades must win just to break even.`;
+  const pill = (label, value, sub, color) => `<div class="target-pill"><div class="data-label">${label}</div><div class="mono-num" style="${color ? `color:${color}; ` : ''}font-weight:600;">${value}</div><div class="acct-sub">${sub}</div></div>`;
+  $('calc-targets').innerHTML = pill('If Stopped · 1R', `−${moneyC(base)}`, `${stopText(inst, ticks)} from entry`, 'var(--error)')
+    + pill(`If Target Hit · ${rText()}`, `+${moneyC(Math.round(base * R * 100) / 100)}`, `${stopText(inst, targetTicks)} from entry · before commissions`, 'var(--tertiary)')
+    + pill('Break-even Hit Rate', `${(E.breakEvenRate(R) * 100).toFixed(1)}%`, `1 ÷ (1 + R) at ${rText()}`, '');
 
   const note = $('calc-notice');
   const limitText = maxContracts ? ` ${maxContracts.tiered ? 'Limit at this account\'s current scaling level' : 'Plan limit'}: ${maxContracts.minis} minis or ${maxContracts.micros} micros.` : ' No contract limit is in the rules file for this plan.';
@@ -3105,7 +3137,7 @@ function renderCalculator() {
   else if (cushion <= 0) note.innerHTML = `<div class="inline-notice notice-error">Zero cushion: no position. The account is at or below its loss line.</div>`;
   else if (isCarry && !carry.available) note.innerHTML = `<div class="inline-notice notice-amber">Carry days are sized in micros (method), and ${esc(inst.symbol)} is not a micro.${pair && pCarry.available ? ` The ${esc(pair.symbol)} size is shown beside it.` : ' Pick a micro contract or switch to Attack mode.'}</div>`;
   else if (!isCarry && prim.contracts === 0 && (!split || split.micros === 0)) note.innerHTML = `<div class="inline-notice notice-amber">Risk budget (${money(rawBudget)}) is below one ${esc(inst.symbol)} stop (${moneyC(prim.cost)}). No position fits at this stop.</div>`;
-  else if (isCarry && minDayProfit > 0 && !carry.reachesMinimum) note.innerHTML = `<div class="inline-notice notice-amber">Carry size ${carry.contracts} ${esc(inst.symbol)} at a stop of ${stopText(inst, ticks)} makes ${moneyC(carry.bestCase)} at 1.5R, below this plan's ${money(minDayProfit)} qualifying day.</div>`;
+  else if (isCarry && minDayProfit > 0 && !carry.reachesMinimum) note.innerHTML = `<div class="inline-notice notice-amber">Carry size ${carry.contracts} ${esc(inst.symbol)} at a stop of ${stopText(inst, ticks)} makes ${moneyC(carry.bestCase)} at ${rText()}, below this plan's ${money(minDayProfit)} qualifying day.</div>`;
   else if (!isCarry && anyCapped) note.innerHTML = `<div class="inline-notice notice-amber">Size reduced to the plan's contract limit; the full risk budget cannot be used at this stop.${esc(limitText)}</div>`;
   else note.innerHTML = `<div class="inline-notice notice-cyan">${isCarry ? `Carry Mode: at most ${E.METHOD.CARRY_MAX_MICROS} micros (method).` : `Attack Mode: the method's day stop is target hit or 50% of cushion (${money(cushion * 0.5)}) spent.`}${esc(limitText)}</div>`;
 
@@ -3117,7 +3149,7 @@ function renderInstruments(rawBudget, carryCushion, isCarry, minDayProfit, maxCo
   const active = activeInst();
   $('inst-sizes').innerHTML = myInstruments().map(i => {
     const t = stopTicksFor(i);
-    const a = E.sizeInstrument(i, rawBudget, t, maxContracts), c = E.carryInstrument(i, carryCushion, appState.kFactor, t, minDayProfit, maxContracts);
+    const a = E.sizeInstrument(i, rawBudget, t, maxContracts), c = E.carryInstrument(i, carryCushion, appState.kFactor, t, minDayProfit, maxContracts, appState.targetR);
     const n = isCarry ? c.contracts : a.contracts;
     const size = isCarry && !c.available ? 'micros only on carry days' : `${n} contract${n === 1 ? '' : 's'} · ${moneyC(n * a.cost)} at risk${!isCarry && a.capped ? ' · at plan limit' : ''}`;
     return `<button type="button" class="inst-row ${i === active ? 'is-active' : ''}" aria-pressed="${i === active}" title="Use ${esc(i.symbol)} in the calculator" onclick="onCalcInstrumentChange('${esc(i.symbol)}')">
@@ -3428,6 +3460,7 @@ function syncCalcStop(val, fromSlider) {
   else refreshStopDependents();
 }
 function applyStopPreset(ticks) { appState.stops[activeInst().symbol] = E.cleanTicks(ticks); refreshStopDependents(); }
+function setTargetR(v) { const n = parsed(v); if (n === null) { renderCalculator(); return; } appState.targetR = E.cleanR(n); if (document.activeElement === $('calc-r-num')) $('calc-r-num').value = plainNum(appState.targetR); refreshStopDependents(); }
 function setStopUnit(u) { appState.stopUnit = u === 'points' ? 'points' : 'ticks'; refreshStopDependents(); }
 function onCalcInstrumentChange(sym) { if (appState.instruments.includes(sym)) appState.calcInstrument = sym; refreshStopDependents(); }
 function instMessage(text, kind) { $('inst-msg').innerHTML = text ? `<div class="inline-notice ${kind || 'notice-cyan'}">${esc(text)}</div>` : ''; }
