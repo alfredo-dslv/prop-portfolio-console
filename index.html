@@ -1278,7 +1278,7 @@
           </div>
           <div class="acct-sub" id="k-readout"></div>
         </div>
-        <button type="button" class="btn btn-primary" id="btn-close-session" title="Record every account's end-of-day balance and move to the next weekday" onclick="closeSessionAll()">Close Session (All)</button>
+        <button type="button" class="btn btn-primary" id="btn-close-session" onclick="closeSessionAll()">Close Session (All)</button>
         <button type="button" class="btn" onclick="exportPortfolioCsv()">Export CSV</button>
         <button type="button" class="btn" id="cloud-btn" aria-controls="cloud-panel" aria-expanded="false" onclick="cloudButton()">Sign in to sync</button>
         <button type="button" class="btn" title="Save all your accounts and settings to a file" onclick="backupData()">Back Up</button>
@@ -1300,6 +1300,7 @@
     </div>
     <div id="backup-status" aria-live="polite"></div>
 
+    <div id="day-strip"></div>
     <div id="global-notice"></div>
 
     <section aria-label="Portfolio Key Performance Indicators">
@@ -1571,6 +1572,7 @@
         <div class="well acct-sub" id="cost-readout" style="margin-bottom:10px;"></div>
         <ul class="rule-list">
           <li class="rule-item"><span class="data-label">What is modelled</span><span>End-of-day trailing, intraday trailing and static drawdowns; a line that locks at a peak or on a payout; payout share, buffer, minimum, caps per payout, maximum number of payouts, qualifying days, cycle profit and consistency; a fixed daily loss limit; mini/micro contract limits; evaluation targets.</span></li>
+          <li class="rule-item"><span class="data-label">Calendar</span><span>The trading day follows New York time: a session ends at 5:00 pm and the next opens at 6:00 pm, Sunday evening for Monday. Every weekday is counted as a trading day; market holidays are not excluded, so on a holiday the page still shows a session and deadline dates can be a day early. Nothing is closed for you: a close always needs your final balance and your click.</span></li>
           <li class="rule-item"><span class="data-label">What is not</span><span>Anything listed under "Not modelled" on a plan, commissions, scaling-plan steps, news or time restrictions, and non-USD or non-futures accounts. Sizing uses the tick size and tick value of each instrument and does not know which products your firm allows.</span></li>
           <li class="rule-item"><span class="data-label">Blown</span><span>A live balance at or below the loss line is shown as blown on every plan type.</span></li>
           <li class="rule-item"><span class="data-label">Rules are dated</span><span>Rules are as of the fetch date on each plan. Firms change them; re-fetch before relying on them, and treat the firm's own dashboard as final.</span></li>
@@ -2262,7 +2264,7 @@ window.PROP_RULES_EMBEDDED = {
       phase: ph,
       balance: start, lastClose: start, peak: start,
       activeDays: 0, payoutCount: 0, lockedByPayout: false,
-      sessions: 0, closedToday: false, lastCloseDate: null, lineEdited: false,
+      sessions: 0, closedToday: false, lastCloseDate: null, trackedFrom: null, lineEdited: false,
       cycleStart: start, cycleBestDay: 0, targetOverride: null
     };
   }
@@ -2420,9 +2422,67 @@ window.PROP_RULES_EMBEDDED = {
   /* The end-of-day close: ratchets the peak, counts a qualifying day and a session. Once per session. */
   /* A calendar date as YYYY-MM-DD, or null. The engine never reads the clock: the page passes the date. */
   function cleanDate(d) { return typeof d === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d) ? d : null; }
+  /* ---------- calendar ----------
+     Trading dates are YYYY-MM-DD strings and all arithmetic on them is done in UTC, so no local time zone leaks in.
+     A futures session for trading date D runs from 6:00 pm New York on the previous calendar day to 5:00 pm on D.
+     Every weekday counts as a trading date: market holidays are not excluded. */
+  var SESSION_END_MIN = 17 * 60, SESSION_OPEN_MIN = 18 * 60;
+  function dateMs(d) { var p = d.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
+  function addDays(d, n) { return new Date(dateMs(d) + n * 86400000).toISOString().slice(0, 10); }
+  function dayOfWeek(d) { return new Date(dateMs(d)).getUTCDay(); }
+  function isTradingDate(d) { var w = cleanDate(d) ? dayOfWeek(d) : 0; return w >= 1 && w <= 5; }
+  function nextTradingDate(d) { var x = addDays(d, 1); while (!isTradingDate(x)) x = addDays(x, 1); return x; }
+  function prevTradingDate(d) { var x = addDays(d, -1); while (!isTradingDate(x)) x = addDays(x, -1); return x; }
+  function addTradingDays(d, n) { var x = d, i; for (i = 0; i < n; i++) x = nextTradingDate(x); return x; }
+  /* Trading dates after a, up to and including b. */
+  function tradingDaysBetween(a, b) { var n = 0, x = a; while (x < b && n < 5000) { x = nextTradingDate(x); if (x <= b) n++; } return n; }
+  var nyFmt = null;
+  function nyParts(ms) {
+    if (!nyFmt) nyFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    var o = {}; nyFmt.formatToParts(new Date(ms)).forEach(function (p) { o[p.type] = p.value; });
+    return { date: o.year + '-' + o.month + '-' + o.day, minutes: (+o.hour % 24) * 60 + +o.minute };
+  }
+  /* current: the trading date whose session is open now, or null. lastEnded: the latest trading date whose session
+     has ended. next: the trading date that opens next when none is open. */
+  function tradingClock(ms) {
+    var p = nyParts(ms), c = p.date, m = p.minutes, w = dayOfWeek(c), cur = null, ended, next = null;
+    if (w >= 1 && w <= 5) {
+      if (m < SESSION_END_MIN) { cur = c; ended = prevTradingDate(c); }
+      else { ended = c; if (m >= SESSION_OPEN_MIN && w <= 4) cur = addDays(c, 1); else next = nextTradingDate(c); }
+    } else {
+      ended = prevTradingDate(c);
+      if (w === 0 && m >= SESSION_OPEN_MIN) cur = addDays(c, 1); else next = nextTradingDate(c);
+    }
+    var toClose = null, toOpen = null;
+    if (cur) toClose = cur === c ? SESSION_END_MIN - m : 1440 - m + SESSION_END_MIN;
+    else toOpen = Math.round((dateMs(addDays(next, -1)) - dateMs(c)) / 60000) + SESSION_OPEN_MIN - m;
+    return { nyDate: c, nyMinutes: m, current: cur, lastEnded: ended, next: next, minutesToClose: toClose, minutesToOpen: toOpen };
+  }
+  /* The latest trading date this account is settled through: its last recorded close, or the date it has been
+     tracked from when that is later. Null when neither is known (accounts saved before dates were recorded). */
+  function settledThrough(acct) {
+    var a = cleanDate(acct.lastCloseDate), b = cleanDate(acct.trackedFrom);
+    return a && b ? (a > b ? a : b) : (a || b);
+  }
+  /* Which session a click would close now. The ended session comes first, so a late click (the morning after)
+     never uses up the session that is still open.
+     kind: 'pending' (an ended session is unclosed), 'open' (the open session can be closed early),
+           'undated' (no date on record: closes the last ended session, the choice that can never use up the
+           open one; at worst it records one extra close), 'closed'. */
+  function closeStatus(acct, clock) {
+    var eff = settledThrough(acct);
+    if (!eff) return { kind: 'undated', target: clock.lastEnded, missed: 0, since: null };
+    if (eff < clock.lastEnded) return { kind: 'pending', target: clock.lastEnded, missed: tradingDaysBetween(eff, clock.lastEnded) - 1, since: eff };
+    if (clock.current && eff < clock.current) return { kind: 'open', target: clock.current, missed: 0, since: eff };
+    return { kind: 'closed', target: null, missed: 0, since: eff };
+  }
+
+  /* With a date: one close per trading date, and never one at or before the last recorded close.
+     Without a date (older callers): one close until closedToday is cleared. */
   function applyClose(acct, plan, dateStr) {
-    var m = metrics(acct, plan, 1, null);
-    if (m.isBlown || acct.closedToday) return false;
+    var m = metrics(acct, plan, 1, null), d = cleanDate(dateStr), last = cleanDate(acct.lastCloseDate);
+    if (m.isBlown) return false;
+    if (d ? (last !== null && d <= last) : acct.closedToday) return false;
     var dayPnl = acct.balance - acct.lastClose;
     if (m.phase === 'funded' && m.minDays > 0 && dayPnl >= m.minDayProfit && acct.activeDays < m.minDays) acct.activeDays += 1;
     if (dayPnl > acct.cycleBestDay) acct.cycleBestDay = dayPnl;
@@ -2430,7 +2490,7 @@ window.PROP_RULES_EMBEDDED = {
     acct.lastClose = acct.balance;
     acct.sessions += 1;
     acct.closedToday = true;
-    acct.lastCloseDate = cleanDate(dateStr);
+    acct.lastCloseDate = d;
     return true;
   }
 
@@ -2569,7 +2629,8 @@ window.PROP_RULES_EMBEDDED = {
     carrySize: carrySize, attackSize: attackSize,
     INSTRUMENTS: INSTRUMENTS, DEFAULT_STOP_TICKS: DEFAULT_STOP_TICKS, MAX_STOP_TICKS: MAX_STOP_TICKS, validInstrument: validInstrument,
     cleanR: cleanR, breakEvenRate: breakEvenRate, DEFAULT_TARGET_R: DEFAULT_TARGET_R, MIN_TARGET_R: MIN_TARGET_R, MAX_TARGET_R: MAX_TARGET_R, METHOD_R_MIN: METHOD_R_MIN, METHOD_R_MAX: METHOD_R_MAX,
-    cleanDate: cleanDate,
+    cleanDate: cleanDate, addDays: addDays, dayOfWeek: dayOfWeek, isTradingDate: isTradingDate, nextTradingDate: nextTradingDate, prevTradingDate: prevTradingDate,
+    addTradingDays: addTradingDays, tradingDaysBetween: tradingDaysBetween, nyParts: nyParts, tradingClock: tradingClock, settledThrough: settledThrough, closeStatus: closeStatus,
     cleanTicks: cleanTicks, ticksFromPoints: ticksFromPoints, pointsFromTicks: pointsFromTicks, stopCost: stopCost,
     sizeInstrument: sizeInstrument, carryInstrument: carryInstrument, splitSize: splitSize, fmt: fmt, money: money, isHttps: isHttps, startBalance: startBalance, withinPct: withinPct
   };
@@ -2671,14 +2732,62 @@ function normalizeState(s) {
   return s;
 }
 function rText(r) { return `${(r === undefined ? appState.targetR : r).toFixed(1)}R`; }
-function todayIso() { const d = new Date(), pad = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 /* "Dec 7", with the year when it is not this year. Empty when no date was recorded. */
 function closeDateText(iso) {
   const s = E.cleanDate(iso); if (!s) return '';
   const p = s.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]);
   return d.toLocaleDateString('en-US', p[0] === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 }
-function todayAttackId() { return appState.rotation[appState.activeDayIndex]; }
+/* ---------- calendar ----------
+   Everything here is worked out from the clock each time it is needed. Nothing calendar-derived is saved,
+   so two signed-in browsers never overwrite each other with it. */
+let clockOverrideMs = null, viewDayOverride = null, lastClockKey = '', calendarStale = false;
+function nowMs() { return clockOverrideMs !== null ? clockOverrideMs : Date.now(); }
+function tradingNow() { return E.tradingClock(nowMs()); }
+/* "Mon, Dec 7" or "Monday, Dec 7" for a trading date. */
+function dateText(iso, long) { const p = iso.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: long ? 'long' : 'short', month: 'short', day: 'numeric' }); }
+function closeStatusFor(acct, clock) { return E.closeStatus(acct, clock || tradingNow()); }
+function closableCtxs() { return appState.accounts.map(ctx).filter(c => c.m && !c.m.isBlown); }
+/* The trading day the page is about: the open session; else an ended one that still has closes due; else the next. */
+function calendarDay() {
+  const clock = tradingNow(), pending = closableCtxs().filter(c => E.closeStatus(c.acct, clock).kind === 'pending').length;
+  const date = clock.current || (pending ? clock.lastEnded : clock.next);
+  return { clock: clock, date: date, index: E.dayOfWeek(date) - 1, tag: clock.current ? 'today' : (pending ? 'to close' : 'next session'), pending: pending };
+}
+function activeDay() { return viewDayOverride !== null ? viewDayOverride : calendarDay().index; }
+/* What "Close Session (All)" would do now: one session date, and the accounts whose due close is that date. */
+function sessionToClose() {
+  const clock = tradingNow(), list = closableCtxs().map(c => ({ c: c, s: E.closeStatus(c.acct, clock) })).filter(x => x.s.target);
+  if (!list.length) return { date: null, items: [] };
+  const date = list.some(x => x.s.kind === 'pending' || x.s.kind === 'undated') ? clock.lastEnded : (clock.current || clock.lastEnded);
+  return { date: date, items: list.filter(x => x.s.target === date) };
+}
+function durationText(min) { const h = Math.floor(min / 60), m = min % 60; return h >= 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : (h ? `${h} h ${m} min` : `${m} min`); }
+function renderDayStrip() {
+  const box = $('day-strip'); if (!box) return;
+  const cal = calendarDay(), clock = cal.clock, n = cal.pending;
+  const due = n ? ` ${n} account${n === 1 ? ' has' : 's have'} no close for ${dateText(clock.lastEnded)} yet.` : '';
+  let text;
+  if (clock.current) text = `Trading day: ${dateText(clock.current, true)} · closes at 5:00 pm New York, in ${durationText(clock.minutesToClose)}.${due}`;
+  else text = `${n ? `${dateText(clock.lastEnded, true)}'s session ended at 5:00 pm New York.${due}` : 'Market closed.'} Next session: ${dateText(clock.next, true)}, opens in ${durationText(clock.minutesToOpen)} (6:00 pm New York${E.dayOfWeek(clock.next) === 1 ? ' on Sunday' : ''}).`;
+  const local = new Date(nowMs()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const viewing = viewDayOverride !== null ? ` <strong>Viewing ${WEEKDAYS[viewDayOverride]}'s plan.</strong> <button type="button" class="btn btn-sm" onclick="selectActiveWeekday(null)">Back to ${cal.tag === 'today' ? 'today' : WEEKDAYS[cal.index]}</button>` : '';
+  box.innerHTML = `<div class="inline-notice ${n ? 'notice-amber' : 'notice-cyan'}" title="Every weekday is counted as a trading day; market holidays are not excluded.">${esc(text)} <span style="opacity:0.75;">Your time: ${esc(local)}.</span>${viewing}</div>`;
+}
+function clockKey() { const c = tradingNow(); return `${c.current}|${c.lastEnded}|${c.next}`; }
+/* Runs on a timer. The strip is always refreshed; the rest of the page is redrawn only when the trading day has
+   changed, and never while a field has focus, so a balance being typed at 5 pm is not thrown away. Saves nothing. */
+function calendarTick() {
+  renderDayStrip();
+  if (clockKey() !== lastClockKey) { calendarStale = true; viewDayOverride = null; }   /* a new trading day returns the view to it */
+  if (!calendarStale) return;
+  const el = document.activeElement;
+  if (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return;
+  renderAll();
+}
+/* For checking the page at another moment: setTestClock('2026-12-07T22:30:00Z'), or null for the real clock. */
+function setTestClock(iso) { clockOverrideMs = iso === null || iso === undefined ? null : Date.parse(iso); renderAll(); }
+function todayAttackId() { return appState.rotation[activeDay()]; }
 
 async function persistState() {
   if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === 'function') {
@@ -2698,7 +2807,8 @@ function isValidState(s) {
 
 /* ---------- rendering ---------- */
 function renderAll() {
-  renderHeaderState(); renderGlobalNotice(); renderKPIs(); renderAccountsTable(); renderAddForm();
+  lastClockKey = clockKey(); calendarStale = false;
+  renderDayStrip(); renderHeaderState(); renderGlobalNotice(); renderKPIs(); renderAccountsTable(); renderAddForm();
   renderMilestones(); renderRotationMatrix(); renderCalculator(); renderRules(); renderLedger(); renderRequestText();
 }
 
@@ -2707,7 +2817,10 @@ function renderHeaderState() {
   ks.setAttribute('aria-valuetext', `k = ${appState.kFactor}`);
   $('k-readout').textContent = `k = ${appState.kFactor} · each trade risks ${(100 / appState.kFactor).toFixed(1)}% of the cushion`;
   $('table-k-readout').textContent = `Sizing Policy: c ÷ ${appState.kFactor} (${(100 / appState.kFactor).toFixed(1)}% of cushion / trade)`;
-  $('btn-close-session').textContent = `Close ${WEEKDAYS[appState.activeDayIndex]} Session (All)`;
+  const plan = sessionToClose(), sb = $('btn-close-session');
+  sb.disabled = !plan.date; sb.dataset.armed = 'false'; sb.classList.remove('btn-danger-armed');
+  sb.textContent = plan.date ? `Close ${WEEKDAYS[E.dayOfWeek(plan.date) - 1]} Session (All)` : 'All Closed ✓';
+  sb.title = plan.date ? `Record the end-of-day balance for the ${dateText(plan.date)} session on ${plan.items.length} account${plan.items.length === 1 ? '' : 's'} that still need${plan.items.length === 1 ? 's' : ''} it. Enter the final balances first.` : 'Every account is closed for the latest session. The next one can be closed once it opens.';
 }
 
 function renderGlobalNotice() {
@@ -2751,7 +2864,7 @@ function renderKPIs() {
   kpi('kpi-cum-payouts', money(appState.cumulativePayouts), 'kpi-payouts-delta', `Fees ${money(appState.totalFeesSpent)}`,
     `Received after the firms' split. Net cashflow: ${signed(netFlow)} (fees ${money(appState.totalFeesSpent)}, gross paid ${money(appState.cumulativeGross)}).`, netFlow >= 0 ? 'positive' : 'warning');
 
-  const day = WEEKDAYS[appState.activeDayIndex];
+  const day = WEEKDAYS[activeDay()];
   const atk = acctById(todayAttackId());
   const c = atk ? ctx(atk) : null;
   $('kpi-attack-label').textContent = `${day} Risk / Trade`;
@@ -2806,7 +2919,7 @@ function renderAccountsTable() {
     tbody.innerHTML = `<tr><td colspan="8"><div class="well acct-sub">No accounts yet. Add your first account or challenge below.</div></td></tr>`;
     return;
   }
-  const day = WEEKDAYS[appState.activeDayIndex];
+  const day = WEEKDAYS[activeDay()], clock = tradingNow();
   tbody.innerHTML = appState.accounts.map(acct => {
     const c = ctx(acct), id = acct.id, isAttack = id === todayAttackId();
     const removeBtn = `<button type="button" class="btn btn-sm" data-armed="false" onclick="removeAccount('${id}', this)">Remove</button>`;
@@ -2837,16 +2950,24 @@ function renderAccountsTable() {
 
     const withdrawBtn = m.canWithdraw ? `<button type="button" class="btn btn-sm btn-primary" onclick="recordPayout('${id}')">Withdraw ${money(m.potentialPayout)}</button>` : '';
     const passBtn = m.phase === 'eval' && !m.isBlown ? `<button type="button" class="btn btn-sm ${m.evalPassed ? 'btn-primary' : ''}" data-armed="false" onclick="markPassed('${id}', this)">Mark Passed</button>` : '';
-    const closedOn = closeDateText(acct.lastCloseDate);
-    const closeBtn = m.isBlown ? '' : (acct.closedToday
-      ? `<button type="button" class="btn btn-sm" disabled title="${closedOn ? `Closed on ${closedOn}.` : 'Already closed for this session; the date was not recorded.'} It stays closed until Close Session (All) starts the next session.">Closed ✓${closedOn ? ' ' + closedOn : ''}</button>`
-      : `<button type="button" class="btn btn-sm" title="Record today's end-of-day balance for this account.${closedOn ? ` Last closed on ${closedOn}.` : ''}" onclick="closeAccountDay('${id}')">Close Day${closedOn ? ` · last ${closedOn}` : ''}</button>`);
+    const closedOn = closeDateText(acct.lastCloseDate), cst = closeStatusFor(acct, clock), lastNote = closedOn ? ` Last close on record: ${closedOn}.` : '';
+    const closeBtn = m.isBlown ? '' : (cst.kind === 'closed'
+      ? `<button type="button" class="btn btn-sm" disabled title="${closedOn ? `Closed for the ${closedOn} session.` : 'Nothing to close yet for this account.'} The next session can be closed once it opens (6:00 pm New York).">${closedOn ? `Closed ✓ ${closedOn}` : 'Up to date ✓'}</button>`
+      : cst.kind === 'pending'
+      ? `<button type="button" class="btn btn-sm" style="border-color:var(--warning); color:var(--warning);" title="The ${dateText(cst.target, true)} session has ended and this account has no close for it. Enter its final balance for that session, then click.${lastNote}" onclick="closeAccountDay('${id}')">Close ${dateText(cst.target)}</button>`
+      : cst.kind === 'undated'
+      ? `<button type="button" class="btn btn-sm" title="No close date is on record for this account. This records its balance as the close of the ${dateText(cst.target, true)} session, the latest one that has ended. If that session is already recorded, set Last close date under Recorded state instead." onclick="closeAccountDay('${id}')">Close ${dateText(cst.target)}</button>`
+      : `<button type="button" class="btn btn-sm" title="Record the end-of-day balance for the ${dateText(cst.target, true)} session.${lastNote}" onclick="closeAccountDay('${id}')">Close Day${closedOn ? ` · last ${closedOn}` : ''}</button>`);
+    const remainingSessions = appState.deadlineSessions - acct.sessions, lastClosed = E.cleanDate(acct.lastCloseDate);
+    const deadlineDate = m.phase === 'funded' && m.inFirstCycle && appState.deadlineSessions > 0 && remainingSessions > 0 && lastClosed ? E.addTradingDays(lastClosed, remainingSessions) : null;
     const replaceBtn = `<button type="button" class="btn btn-sm ${m.isBlown ? 'btn-primary' : ''}" data-armed="false" onclick="replaceAccount('${id}', this)">Replace (${money(acct.fee)})</button>`;
 
     const maxPay = R.payout && R.payout.maxPayouts !== null ? ` / ${R.payout.maxPayouts}` : '';
-    const sessionText = m.phase === 'funded' && m.inFirstCycle && appState.deadlineSessions > 0 ? `Session ${acct.sessions} / ${appState.deadlineSessions}` : `Session ${acct.sessions}`;
+    const sessionText = m.phase === 'funded' && m.inFirstCycle && appState.deadlineSessions > 0 ? `Session ${acct.sessions} / ${appState.deadlineSessions}${deadlineDate ? ` · <span title="If every weekday from the last close is traded and closed. Market holidays are not excluded, so the real date can be later.">session ${appState.deadlineSessions} on ${closeDateText(deadlineDate)}</span>` : ''}` : `Session ${acct.sessions}`;
     const chips = [
       m.pastDeadline ? `<span class="status-chip chip-error">Past ${appState.deadlineSessions}-session deadline</span>` : '',
+      !m.isBlown && cst.kind === 'pending' && cst.missed > 0 ? `<span class="status-chip chip-amber" title="Last close on record: ${closeDateText(cst.since)}. The console cannot know the balances of sessions that were not recorded: check Peak close, Last close and Best day under Recorded state.">No close for ${cst.missed} earlier session${cst.missed === 1 ? '' : 's'}</span>` : '',
+      !m.isBlown && cst.kind === 'undated' ? `<span class="status-chip chip-cyan" title="No close date is on record for this account, so the console cannot tell whether a session was missed. Set it under Recorded state, or close the next session and it is set from then on.">Last close date not set</span>` : '',
       acct.lineEdited ? `<span class="status-chip chip-amber" title="The peak or payout lock of this account was lowered by hand, so its loss line is not purely from recorded balances.">Line edited by hand</span>` : '',
       rulesChip(c)
     ].filter(Boolean).map(x => `<div style="margin-top:4px;">${x}</div>`).join('');
@@ -2876,6 +2997,8 @@ function renderAccountsTable() {
           ${peakField}
           <label class="acct-sub">Last close
             <input type="number" class="balance-input close-input" aria-label="${esc(acct.name)} last close" title="Yesterday's end-of-day balance. Today's result is measured from it." step="50" value="${acct.lastClose}" onchange="setLastClose('${id}', this.value)"></label>
+          <label class="acct-sub" title="The trading session your last recorded close belongs to (not the day you clicked). The console uses it to tell which session is due. Closes recorded on 7 Dec 2026 or earlier were stamped with the click date: correct it here if that close was for the previous session.">Last close date
+            <input type="date" class="balance-input close-input" style="width:auto;" aria-label="${esc(acct.name)} last close date" max="${clock.current || clock.lastEnded}" value="${E.cleanDate(acct.lastCloseDate) || ''}" onchange="setLastCloseDate('${id}', this.value)"></label>
           <label class="acct-sub" title="Largest single-day profit in the current cycle. Used by consistency rules.">Best day
             <input type="number" class="balance-input close-input" aria-label="${esc(acct.name)} best day" min="0" step="10" value="${acct.cycleBestDay}" onchange="setField('${id}', 'cycleBestDay', this.value)"></label>
           ${fundedFields}
@@ -3008,7 +3131,9 @@ function renderMilestones() {
 
 function renderRotationMatrix() {
   const head = $('rotation-thead-row'), body = $('rotation-tbody'), summary = $('rotation-summary'), warn = $('rotation-warning');
-  head.innerHTML = `<th>Account</th>` + WEEKDAYS.map((d, i) => `<th><button type="button" class="day-header-btn ${i === appState.activeDayIndex ? 'active-day' : ''}" onclick="selectActiveWeekday(${i})">${d}${i === appState.activeDayIndex ? ' •' : ''}</button></th>`).join('');
+  const cal = calendarDay(), monday = E.addDays(cal.date, -cal.index), shown = activeDay();
+  head.innerHTML = `<th>Account</th>` + WEEKDAYS.map((d, i) => { const dt = E.addDays(monday, i);
+    return `<th><button type="button" class="day-header-btn ${i === shown ? 'active-day' : ''}" title="${dateText(dt, true)}${i === cal.index ? ' · ' + cal.tag : ''}" onclick="selectActiveWeekday(${i})">${d} ${Number(dt.slice(8))}${i === shown ? ' •' : (i === cal.index ? ' ◦' : '')}</button></th>`; }).join('');
   if (!appState.accounts.length) { body.innerHTML = ''; summary.innerHTML = ''; warn.innerHTML = `<div class="inline-notice notice-cyan">Add accounts to build a rotation.</div>`; return; }
   const cs = appState.accounts.map(ctx);
   body.innerHTML = cs.map(c => {
@@ -3019,12 +3144,12 @@ function renderRotationMatrix() {
     const cells = WEEKDAYS.map((d, i) => {
       const isAttack = appState.rotation[i] === a.id;
       const sub = !m ? 'No rules' : (m.isBlown ? 'Blown' : (isAttack ? `${money(m.riskPerTrade)}` : (carry.available ? `${carry.contracts} ${esc(inst.symbol)}` : 'micro only')));
-      return `<td><button type="button" class="matrix-cell-btn ${isAttack ? 'mode-attack' : ''} ${i === appState.activeDayIndex ? 'is-active-col' : ''}" aria-pressed="${isAttack}" aria-label="${esc(a.name)} ${d} ${isAttack ? 'Attack' : 'Carry'}" onclick="assignAttackAccount(${i}, '${a.id}')"><span>${isAttack ? 'ATTACK' : 'Carry'}</span><span class="matrix-sub">${sub}</span></button></td>`;
+      return `<td><button type="button" class="matrix-cell-btn ${isAttack ? 'mode-attack' : ''} ${i === activeDay() ? 'is-active-col' : ''}" aria-pressed="${isAttack}" aria-label="${esc(a.name)} ${d} ${isAttack ? 'Attack' : 'Carry'}" onclick="assignAttackAccount(${i}, '${a.id}')"><span>${isAttack ? 'ATTACK' : 'Carry'}</span><span class="matrix-sub">${sub}</span></button></td>`;
     }).join('');
     return `<tr><td><div class="acct-name" style="font-size:var(--body-size);">${esc(a.name)}</div><div class="acct-sub">${n}d Attack / ${5 - n}d Carry</div></td>${cells}</tr>`;
   }).join('');
 
-  const day = WEEKDAYS[appState.activeDayIndex];
+  const day = WEEKDAYS[activeDay()];
   const atk = cs.find(c => c.acct.id === todayAttackId());
   const carryNames = cs.filter(c => c.acct.id !== todayAttackId() && c.m && !c.m.isBlown).map(c => c.acct.name);
   summary.innerHTML = `
@@ -3058,7 +3183,7 @@ function renderCalculator() {
       cushion = c.m.cushion; maxContracts = c.m.maxContracts; minDayProfit = c.m.phase === 'funded' && c.m.minDays > 0 ? c.m.minDayProfit : 0;
       const isAttack = todayAttackId() === c.acct.id;
       if (appState.calcMode === 'auto') isCarry = !isAttack;
-      label = `${c.acct.name} (${WEEKDAYS[appState.activeDayIndex]}: ${isAttack ? 'Attack' : 'Carry'})`;
+      label = `${c.acct.name} (${WEEKDAYS[activeDay()]}: ${isAttack ? 'Attack' : 'Carry'})`;
       if (c.m.dllHit) blocked = 'Daily loss limit reached: no further position today.';
       else if (c.m.dllRoom !== null) budgetCap = c.m.dllRoom;
     }
@@ -3285,6 +3410,7 @@ function addAccount() {
   const id = 'a' + appState.nextId++;
   const name = $('add-name').value.trim().slice(0, 40) || `${entry.plan.plan} #${appState.accounts.filter(a => a.planId === entry.id).length + 1}`;
   const acct = Object.assign({ id: id, name: name, planId: entry.id, fee: fee }, E.freshAccountState(entry.plan, phase));
+  acct.trackedFrom = tradingNow().lastEnded;   /* nothing before the account existed is due */
   appState.accounts.push(acct);
   const free = appState.rotation.findIndex(r => !acctById(r));
   if (free >= 0) appState.rotation[free] = id;
@@ -3377,13 +3503,28 @@ function setField(id, field, val) {
 }
 function toggleDetails(id, open) { if (open) openDetails.add(id); else openDetails.delete(id); }
 
-function closeAccountDay(id) { const c = usable(id); if (c) E.applyClose(c.acct, c.plan, todayIso()); commit(); }
+/* A click closes the session the calendar says is due for that account: an ended one first, else the open one. */
+/* After a close the same button may offer the next session, so a double click must not close two in a row. */
+const lastCloseClickMs = {};
+function closeClickTooSoon(key) { const t = Date.now(), soon = t - (lastCloseClickMs[key] || 0) < 1500; if (!soon) lastCloseClickMs[key] = t; return soon; }
+function closeAccountDay(id) { if (closeClickTooSoon(id)) return; const c = usable(id); if (c) { const st = closeStatusFor(c.acct); if (st.target) E.applyClose(c.acct, c.plan, st.target); } commit(); }
 function closeSessionAll() {
-  const today = todayIso();
-  usableCtxs().forEach(c => E.applyClose(c.acct, c.plan, today));
-  appState.accounts.forEach(a => { a.closedToday = false; });
-  appState.activeDayIndex = (appState.activeDayIndex + 1) % 5;
+  if (closeClickTooSoon('all')) return;
+  const plan = sessionToClose(), sb = $('btn-close-session');
+  if (!plan.date) return;
+  /* Closing a session that is still open, on every account at once, is easy to do by habit right after closing
+     the one that ended, and awkward to undo. It takes a second click. */
+  if (plan.date === tradingNow().current && !armTwoClick(sb, `${WEEKDAYS[E.dayOfWeek(plan.date) - 1]} is still open: click again to close early`, sb.textContent)) return;
+  plan.items.forEach(x => E.applyClose(x.c.acct, x.c.plan, plan.date));
   pendingEdit = null;
+  commit();
+}
+/* Typed by hand in "Recorded state". It replaces whatever the console had worked out, including the tracked-from date. */
+function setLastCloseDate(id, v) {
+  const a = acctById(id); if (!a) return;
+  const clock = tradingNow(), latest = clock.current || clock.lastEnded;
+  if (v === '') { a.lastCloseDate = null; a.trackedFrom = null; }
+  else { const d = E.cleanDate(v); if (d && E.isTradingDate(d) && d <= latest) { a.lastCloseDate = d; a.trackedFrom = null; } }
   commit();
 }
 function setActiveDayCount(id, n) { const a = acctById(id); if (a) a.activeDays = a.activeDays === n ? n - 1 : n; commit(); }
@@ -3414,6 +3555,7 @@ function replaceAccount(id, btn) {
   const cause = m.isBlown ? `blown at ${money(a.balance)}` : (m.pastDeadline ? `deadline reset at ${money(a.balance)}` : `voluntary at ${money(a.balance)}`);
   const detail = `Replaced (${cause}) after ${a.sessions} session(s), ${a.payoutCount} payout(s); 1 evaluation bought`;
   Object.assign(a, E.freshAccountState(c.plan, 'eval'));
+  a.trackedFrom = tradingNow().lastEnded;
   if (pendingEdit && pendingEdit.id === id) pendingEdit = null;
   appState.totalFeesSpent += a.fee;
   logEvent('reset', a.name, -a.fee, detail);
@@ -3424,7 +3566,8 @@ function markPassed(id, btn) {
   if (!c || c.m.phase !== 'eval') return;
   if (!c.m.evalPassed && !armTwoClick(btn, 'Target not met: confirm', 'Mark Passed')) return;
   const a = c.acct, sessions = a.sessions;
-  Object.assign(a, E.freshAccountState(c.plan, 'funded'));
+  const closeDates = { lastCloseDate: a.lastCloseDate, trackedFrom: a.trackedFrom };   /* passing does not undo a close */
+  Object.assign(a, E.freshAccountState(c.plan, 'funded'), closeDates);
   logEvent('pass', a.name, 0, `Evaluation passed after ${sessions} session(s); funded account starts at ${money(E.startBalance(c.plan, 'funded'))}`);
   commit();
 }
@@ -3443,8 +3586,9 @@ function setAssumption(field, val) {
   commit();
 }
 
-function selectActiveWeekday(i) { appState.activeDayIndex = i; commit(); }
-function assignAttackAccount(i, id) { appState.rotation[i] = appState.rotation[i] === id ? null : id; appState.activeDayIndex = i; commit(); }
+/* Looking at another weekday's plan is a view only: it is not saved and a reload returns to the real day. */
+function selectActiveWeekday(i) { viewDayOverride = i === null || i === calendarDay().index ? null : i; renderAll(); }
+function assignAttackAccount(i, id) { appState.rotation[i] = appState.rotation[i] === id ? null : id; commit(); }
 function resetDefaultRotation() { appState.rotation = WEEKDAYS.map((_, i) => (appState.accounts.length ? appState.accounts[i % appState.accounts.length].id : null)); commit(); }
 
 function loadAccountIntoCalc(id) {
@@ -3571,14 +3715,14 @@ function cleanImportedState(raw) {
       phase: a.phase === 'eval' ? 'eval' : 'funded',
       balance: a.balance, lastClose: a.lastClose, peak: a.peak,
       activeDays: int(a.activeDays, 0), payoutCount: int(a.payoutCount, 0), lockedByPayout: a.lockedByPayout === true,
-      sessions: int(a.sessions, 0), closedToday: a.closedToday === true, lastCloseDate: E.cleanDate(a.lastCloseDate), lineEdited: a.lineEdited === true,
+      sessions: int(a.sessions, 0), closedToday: a.closedToday === true, lastCloseDate: E.cleanDate(a.lastCloseDate), trackedFrom: E.cleanDate(a.trackedFrom), lineEdited: a.lineEdited === true,
       cycleStart: a.cycleStart, cycleBestDay: a.cycleBestDay,
       targetOverride: typeof a.targetOverride === 'number' && isFinite(a.targetOverride) ? a.targetOverride : null
     });
   }
   out.kFactor = raw.kFactor;
   out.customInstruments = raw.customInstruments; out.instruments = raw.instruments; out.calcInstrument = raw.calcInstrument;
-  out.stops = raw.stops; out.stopUnit = raw.stopUnit;
+  out.stops = raw.stops; out.stopUnit = raw.stopUnit; out.targetR = raw.targetR;
   if (typeof raw.calcStopPoints === 'number') out.calcStopPoints = raw.calcStopPoints;
   out.activeDayIndex = clamp(int(raw.activeDayIndex, 0), 0, 4);
   if (Array.isArray(raw.rotation) && raw.rotation.length === 5) out.rotation = raw.rotation.map(r => (seen.has(r) ? r : null));
@@ -3670,6 +3814,9 @@ async function initApp() {
   if (isValidState(saved)) appState = saved;
   normalizeState(appState);
   renderAll();
+  setInterval(calendarTick, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) calendarTick(); });
+  window.addEventListener('focusout', () => { if (calendarStale) setTimeout(calendarTick, 0); });
   if (!(window.notebookAppApi && typeof window.notebookAppApi.setAppState === 'function') && !storageWorks()) backupNote('This browser is not letting the page save data (private window or storage turned off). Anything you enter is lost when the tab closes; use Back Up before you leave.', 'notice-error');
   if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') window.notebookAppApi.notifyAppReady();
 }
