@@ -1062,6 +1062,9 @@
     }
 
     /* additions */
+    .k-stage-label { flex: 0 0 118px; }
+    .k-stage-readout { flex: 0 0 172px; text-align: right; }
+    #k-suggest-btn { align-self: flex-start; margin-top: 4px; }
     .acct-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
     .acct-filter-row .segmented { flex-wrap: wrap; }
     .seg-btn .seg-count { opacity: 0.65; margin-left: 4px; }
@@ -1273,13 +1276,12 @@
       </div>
       <div class="header-controls">
         <div class="control-group">
-          <label class="data-label" for="k-slider">Risk Divisor (k) · method</label>
-          <div class="k-row">
-            <span class="acct-sub">3 aggressive</span>
-            <input type="range" id="k-slider" min="3" max="12" step="1" value="12" oninput="setKFactor(this.value)">
-            <span class="acct-sub">12 conservative</span>
-          </div>
-          <div class="acct-sub" id="k-readout"></div>
+          <span class="data-label" title="k is the number of losses in a row an account can take. Lower is more aggressive: 1 risks the whole cushion on one trade. Suggested values are a starting point: 3 is what the course's author says he uses, 12 is what his slides use, and 6 for the chasing stage is this console's midpoint.">Risk Divisor (k) by stage · method · 1 aggressive, 12 conservative</span>
+          <div class="k-row"><label class="acct-sub k-stage-label" for="k-eval" title="Accounts still in their evaluation">Evaluation</label><input type="range" id="k-eval" min="1" max="12" step="1" value="12" oninput="setStageK('eval', this.value)"><span class="acct-sub k-stage-readout" id="k-eval-readout"></span></div>
+          <div class="k-row"><label class="acct-sub k-stage-label" for="k-chased" title="Funded accounts whose loss line still follows the balance">Funded · chasing</label><input type="range" id="k-chased" min="1" max="12" step="1" value="12" oninput="setStageK('chased', this.value)"><span class="acct-sub k-stage-readout" id="k-chased-readout"></span></div>
+          <div class="k-row"><label class="acct-sub k-stage-label" for="k-locked" title="Funded accounts whose loss line has locked, or never moves">Funded · locked</label><input type="range" id="k-locked" min="1" max="12" step="1" value="12" oninput="setStageK('locked', this.value)"><span class="acct-sub k-stage-readout" id="k-locked-readout"></span></div>
+          <div class="acct-sub" id="k-readout" style="white-space:normal;"></div>
+          <button type="button" class="btn btn-sm" id="k-suggest-btn" title="Set the three sliders to the suggested starting values" onclick="useSuggestedK()" hidden>Use suggested</button>
         </div>
         <button type="button" class="btn btn-primary" id="btn-close-session" onclick="closeSessionAll()">Close Session (All)</button>
         <button type="button" class="btn" onclick="exportPortfolioCsv()">Export CSV</button>
@@ -1457,6 +1459,10 @@
               <option value="attack">Attack Day (c ÷ k)</option>
               <option value="carry">Carry Day (micros)</option>
             </select>
+          </div>
+          <div class="field" id="calc-stage-field">
+            <label class="data-label" for="calc-stage-select">Stage · sets k for a custom cushion</label>
+            <select id="calc-stage-select" onchange="onCalcStageChange(this.value)"></select>
           </div>
           <div class="field">
             <label class="data-label" for="calc-inst-select">Instrument</label>
@@ -2430,6 +2436,24 @@ window.PROP_RULES_EMBEDDED = {
   /* The end-of-day close: ratchets the peak, counts a qualifying day and a session. Once per session. */
   /* A calendar date as YYYY-MM-DD, or null. The engine never reads the clock: the page passes the date. */
   function cleanDate(d) { return typeof d === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d) ? d : null; }
+  /* ---------- k by stage (method) ----------
+     An account is in one of three stages: an evaluation; funded with the loss line still chasing the balance;
+     funded with the line locked (or static, where there is nothing to chase). Each stage has its own k.
+     SUGGESTED_K is a starting point, not a rule: 3 is the figure the course's author says he uses himself,
+     12 is the figure his slides use, and 6 for the chasing stage is this console's midpoint, not from the course. */
+  var K_MIN = 1, K_MAX = 12, K_STAGES = ['eval', 'chased', 'locked'], SUGGESTED_K = { eval: 3, chased: 6, locked: 12 };
+  function cleanK(v, fallback) { var n = Math.round(Number(v)); return isNum(n) && n >= K_MIN ? Math.min(K_MAX, n) : (isNum(fallback) ? fallback : K_MAX); }
+  /* legacyK: the single k saved by earlier versions; it becomes the value of any stage that has none. */
+  function cleanKByStage(obj, legacyK) {
+    var base = cleanK(legacyK, K_MAX), o = obj && typeof obj === 'object' ? obj : {};
+    return { eval: cleanK(o.eval, base), chased: cleanK(o.chased, base), locked: cleanK(o.locked, base) };
+  }
+  function stageOf(acct, plan) {
+    if (rulesFor(plan, acct).phase === 'eval') return 'eval';
+    var L = computeLine(acct, plan);
+    return L.isLocked || L.isStatic ? 'locked' : 'chased';
+  }
+
   /* ---------- ledger filter ----------
      m is an account's metrics, or null when its rules cannot be used. Blown means the live balance is at or
      below the loss line. Active is everything that is not blown; an account with unusable rules has no
@@ -2650,6 +2674,7 @@ window.PROP_RULES_EMBEDDED = {
     carrySize: carrySize, attackSize: attackSize,
     INSTRUMENTS: INSTRUMENTS, DEFAULT_STOP_TICKS: DEFAULT_STOP_TICKS, MAX_STOP_TICKS: MAX_STOP_TICKS, validInstrument: validInstrument,
     cleanR: cleanR, breakEvenRate: breakEvenRate, DEFAULT_TARGET_R: DEFAULT_TARGET_R, MIN_TARGET_R: MIN_TARGET_R, MAX_TARGET_R: MAX_TARGET_R, METHOD_R_MIN: METHOD_R_MIN, METHOD_R_MAX: METHOD_R_MAX,
+    K_MIN: K_MIN, K_MAX: K_MAX, K_STAGES: K_STAGES, SUGGESTED_K: SUGGESTED_K, cleanK: cleanK, cleanKByStage: cleanKByStage, stageOf: stageOf,
     ACCOUNT_FILTERS: ACCOUNT_FILTERS, accountGroup: accountGroup, filterMatches: filterMatches,
     cleanDate: cleanDate, addDays: addDays, dayOfWeek: dayOfWeek, isTradingDate: isTradingDate, nextTradingDate: nextTradingDate, prevTradingDate: prevTradingDate,
     addTradingDays: addTradingDays, tradingDaysBetween: tradingDaysBetween, nyParts: nyParts, tradingClock: tradingClock, settledThrough: settledThrough, closeStatus: closeStatus,
@@ -2703,8 +2728,8 @@ function planStatus(entry) {
 /* ---------- state ---------- */
 function buildFreshStartState() {
   return {
-    version: 3, kFactor: 12, activeDayIndex: 0, rotation: [null, null, null, null, null],
-    calcAccount: 'custom', calcMode: 'auto', calcCustomCushion: 2000,
+    version: 3, kFactor: E.SUGGESTED_K.chased, kByStage: Object.assign({}, E.SUGGESTED_K), activeDayIndex: 0, rotation: [null, null, null, null, null],
+    calcAccount: 'custom', calcMode: 'auto', calcStage: 'chased', calcCustomCushion: 2000,
     instruments: ['MNQ', 'NQ'], customInstruments: [], calcInstrument: 'MNQ', stops: {}, stopUnit: 'ticks', targetR: E.DEFAULT_TARGET_R,
     passRatePct: 56, deadlineSessions: E.METHOD.DEFAULT_DEADLINE_SESSIONS,
     nextId: 1, accounts: [], events: [], totalFeesSpent: 0, cumulativePayouts: 0, cumulativeGross: 0,
@@ -2720,8 +2745,13 @@ function ctx(acct) {
   const entry = planEntry(acct.planId);
   const status = planStatus(entry);
   if (!status.usable) return { acct: acct, entry: entry, status: status, plan: null, m: null };
-  return { acct: acct, entry: entry, status: status, plan: entry.plan, m: E.metrics(acct, entry.plan, appState.kFactor, appState.deadlineSessions) };
+  const stage = E.stageOf(acct, entry.plan), k = kOf(stage);
+  return { acct: acct, entry: entry, status: status, plan: entry.plan, stage: stage, k: k, m: E.metrics(acct, entry.plan, k, appState.deadlineSessions) };
 }
+/* k is set per stage (method). An account's stage is worked out from its rules and state, never stored. */
+const STAGE_LABELS = { eval: 'Evaluation', chased: 'Funded · chasing', locked: 'Funded · locked' };
+const STAGE_HINTS = { eval: 'Accounts still in their evaluation', chased: 'Funded accounts whose loss line still follows the balance', locked: 'Funded accounts whose loss line has locked (or never moves)' };
+function kOf(stage) { return E.cleanK(appState.kByStage && appState.kByStage[stage], E.K_MAX); }
 function usableCtxs() { return appState.accounts.map(ctx).filter(c => c.m); }
 /* ---------- instruments and stops ----------
    A stop is kept per instrument in whole ticks; "points" is only a way of showing and typing it. */
@@ -2735,7 +2765,9 @@ function moneyC(n) { return Math.abs(n - Math.round(n)) < 0.005 ? money(n) : (n 
 function plainNum(n) { return Number(Number(n).toFixed(6)).toString(); }
 /* Brings a saved or restored state up to the current shape and removes anything that is not a known value. */
 function normalizeState(s) {
-  s.kFactor = clamp(Math.round(Number(s.kFactor)) || 12, 3, 12);
+  s.kByStage = E.cleanKByStage(s.kByStage, s.kFactor);   /* a single k from an earlier version fills every stage */
+  s.kFactor = s.kByStage.chased;                          /* kept so an older cached copy of the page still finds a k */
+  s.calcStage = E.K_STAGES.includes(s.calcStage) ? s.calcStage : 'chased';
   const builtin = new Set(E.INSTRUMENTS.map(i => i.symbol)), seen = new Set();
   s.customInstruments = (Array.isArray(s.customInstruments) ? s.customInstruments : [])
     .filter(i => E.validInstrument(i) && !builtin.has(i.symbol) && !seen.has(i.symbol) && seen.add(i.symbol)).slice(0, 40)
@@ -2835,10 +2867,21 @@ function renderAll() {
 }
 
 function renderHeaderState() {
-  const ks = $('k-slider'); if (document.activeElement !== ks || Number(ks.value) !== appState.kFactor) ks.value = appState.kFactor;
-  ks.setAttribute('aria-valuetext', `k = ${appState.kFactor}`);
-  $('k-readout').textContent = `k = ${appState.kFactor} · each trade risks ${(100 / appState.kFactor).toFixed(1)}% of the cushion`;
-  $('table-k-readout').textContent = `Sizing Policy: c ÷ ${appState.kFactor} (${(100 / appState.kFactor).toFixed(1)}% of cushion / trade)`;
+  E.K_STAGES.forEach(st => {
+    const k = kOf(st), ks = $('k-' + st), sug = E.SUGGESTED_K[st];
+    if (document.activeElement !== ks || Number(ks.value) !== k) ks.value = k;
+    ks.setAttribute('aria-valuetext', `k = ${k}`);
+    $('k-' + st + '-readout').textContent = `k = ${k} · ${(100 / k).toFixed(1)}%${k === sug ? '' : ` · suggested ${sug}`}`;
+  });
+  const sharp = E.K_STAGES.filter(st => kOf(st) <= 2);
+  const kNote = $('k-readout');
+  kNote.style.color = sharp.length ? 'var(--warning)' : '';
+  kNote.textContent = sharp.length ? sharp.map(st => `${STAGE_LABELS[st]} at k = ${kOf(st)}: ${kOf(st) === 1 ? 'one loss' : 'two losses in a row'} blows the account.`).join(' ')
+    : 'Each trade risks the cushion ÷ the k of the account\'s stage. The stage is picked from the account, not set by hand.';
+  const sugBtn = $('k-suggest-btn'), atSuggested = E.K_STAGES.every(st => kOf(st) === E.SUGGESTED_K[st]);
+  sugBtn.hidden = atSuggested;
+  sugBtn.textContent = `Use suggested (${E.K_STAGES.map(st => E.SUGGESTED_K[st]).join(' / ')})`;
+  $('table-k-readout').textContent = `Sizing Policy: c ÷ k by stage · ${E.K_STAGES.map(st => `${STAGE_LABELS[st]} ${kOf(st)}`).join(' · ')}`;
   const plan = sessionToClose(), sb = $('btn-close-session');
   sb.disabled = !plan.date; sb.dataset.armed = 'false'; sb.classList.remove('btn-danger-armed');
   sb.textContent = plan.date ? `Close ${WEEKDAYS[E.dayOfWeek(plan.date) - 1]} Session (All)` : 'All Closed ✓';
@@ -2894,8 +2937,8 @@ function renderKPIs() {
   else if (!c.m) kpi('kpi-attack-cap', '—', 'kpi-attack-today', 'Rules unavailable', `${c.acct.name}: rules unavailable.`, 'negative');
   else if (c.m.isBlown) kpi('kpi-attack-cap', money(c.m.riskPerTrade), 'kpi-attack-today', 'Blown: reassign', `${c.acct.name} is blown: reassign today's attack.`, 'negative');
   else if (c.m.dllHit) kpi('kpi-attack-cap', money(c.m.riskPerTrade), 'kpi-attack-today', 'Daily limit reached', `${c.acct.name}: daily loss limit reached.`, 'negative');
-  else kpi('kpi-attack-cap', money(c.m.riskPerTrade), 'kpi-attack-today', `${c.acct.name} · k = ${appState.kFactor}`,
-    `${day} attack risk per trade (cushion ÷ k) on ${c.acct.name}, k = ${appState.kFactor}. Method day stop at half the cushion: ${money(c.m.cushion * E.METHOD.ATTACK_DAY_STOP_FRACTION)}.`, 'cyan');
+  else kpi('kpi-attack-cap', money(c.m.riskPerTrade), 'kpi-attack-today', `${c.acct.name} · k = ${c.k}`,
+    `${day} attack risk per trade (cushion ÷ k) on ${c.acct.name}, k = ${c.k} (${STAGE_LABELS[c.stage]}). Method day stop at half the cushion: ${money(c.m.cushion * E.METHOD.ATTACK_DAY_STOP_FRACTION)}.`, 'cyan');
 }
 
 function regimeChip(m) {
@@ -2918,13 +2961,13 @@ function riskCellHtml(c) {
   const dll = m.dllAmount !== null ? `<div class="acct-sub">Daily limit ${money(m.dllAmount)} · ${money(m.dllRoom)} left</div>` : '';
   if (m.isBlown) return `<div class="mono-num" style="font-weight:600;">$0</div><div class="acct-sub">No position</div>`;
   if (m.dllHit) return `<div class="mono-num" style="font-weight:600;">$0</div><div style="margin-top:4px;"><span class="status-chip chip-error">Daily loss limit reached</span></div>${dll}`;
-  if (isAttack) return `<div class="mono-num" style="font-weight:600; color:var(--primary);">${money(m.riskPerTrade)}</div><div class="acct-sub">Full Attack</div>${dll}`;
+  if (isAttack) return `<div class="mono-num" style="font-weight:600; color:var(--primary);">${money(m.riskPerTrade)}</div><div class="acct-sub" title="${STAGE_LABELS[c.stage]}: cushion ÷ ${c.k}">Full Attack · k = ${c.k}</div>${dll}`;
   const inst = activeInst(), ticks = stopTicksFor(inst);
-  const carry = E.carryInstrument(inst, m.cushion, appState.kFactor, ticks, m.minDayProfit, m.maxContracts, appState.targetR);
+  const carry = E.carryInstrument(inst, m.cushion, c.k, ticks, m.minDayProfit, m.maxContracts, appState.targetR);
   if (!carry.available) return `<div class="mono-num" style="font-weight:600;">—</div><div class="acct-sub">Carry day: the method sizes carry in micros, and ${esc(inst.symbol)} is not one. Pick a micro in the calculator.</div>${dll}`;
   const need = m.phase === 'funded' && m.minDays > 0 && !carry.reachesMinimum;
   const warn = need ? `<div style="margin-top:4px;"><span class="status-chip chip-amber" title="At a stop of ${stopText(inst, ticks)}, ${carry.contracts} ${esc(inst.symbol)} makes ${moneyC(carry.bestCase)} at ${rText()}">Short of ${money(m.minDayProfit)} at ${rText()}</span></div>` : '';
-  return `<div class="mono-num" style="font-weight:600;">${moneyC(Math.min(carry.risk, m.riskPerTrade))}</div><div class="acct-sub">Carry: ${carry.contracts} ${esc(inst.symbol)} @ ${stopText(inst, ticks)}</div>${warn}${dll}`;
+  return `<div class="mono-num" style="font-weight:600;">${moneyC(Math.min(carry.risk, m.riskPerTrade))}</div><div class="acct-sub" title="${STAGE_LABELS[c.stage]}: carry size is capped by cushion ÷ ${c.k}">Carry: ${carry.contracts} ${esc(inst.symbol)} @ ${stopText(inst, ticks)} · k = ${c.k}</div>${warn}${dll}`;
 }
 function statusCellHtml(m) {
   return `<div><span class="status-chip ${m.eligibilityClass}">${esc(m.eligibilityLabel)}</span></div><div class="acct-sub" style="margin-top:4px;">${esc(m.eligibilityNote)}</div>`;
@@ -3174,7 +3217,7 @@ function renderRotationMatrix() {
   body.innerHTML = cs.map(c => {
     const a = c.acct, m = c.m;
     const inst = activeInst();
-    const carry = m ? E.carryInstrument(inst, m.cushion, appState.kFactor, stopTicksFor(inst), m.minDayProfit, m.maxContracts, appState.targetR) : null;
+    const carry = m ? E.carryInstrument(inst, m.cushion, c.k, stopTicksFor(inst), m.minDayProfit, m.maxContracts, appState.targetR) : null;
     const n = appState.rotation.filter(r => r === a.id).length;
     const cells = WEEKDAYS.map((d, i) => {
       const isAttack = appState.rotation[i] === a.id;
@@ -3211,10 +3254,12 @@ function renderCalculator() {
 
   let cushion = appState.calcCustomCushion, isCarry = appState.calcMode === 'carry', label = 'Custom cushion';
   let maxContracts = null, minDayProfit = 0, budgetCap = null, blocked = '';
+  let kCalc = kOf(appState.calcStage), stageFromAccount = null;   /* a custom cushion has no account, so its stage is picked by hand */
   if (appState.calcAccount !== 'custom') {
     const c = ctx(acctById(appState.calcAccount));
     if (!c.m) { blocked = `No size is shown because this account's rules cannot be used.`; cushion = 0; }
     else {
+      kCalc = c.k; stageFromAccount = c.stage;
       cushion = c.m.cushion; maxContracts = c.m.maxContracts; minDayProfit = c.m.phase === 'funded' && c.m.minDays > 0 ? c.m.minDayProfit : 0;
       const isAttack = todayAttackId() === c.acct.id;
       if (appState.calcMode === 'auto') isCarry = !isAttack;
@@ -3223,6 +3268,9 @@ function renderCalculator() {
       else if (c.m.dllRoom !== null) budgetCap = c.m.dllRoom;
     }
   }
+  $('calc-stage-field').hidden = stageFromAccount !== null;
+  $('calc-stage-select').innerHTML = E.K_STAGES.map(st => `<option value="${st}">${STAGE_LABELS[st]} · k = ${kOf(st)}</option>`).join('');
+  $('calc-stage-select').value = appState.calcStage;
   $('calc-cushion-slider').value = clamp(cushion, 0, 8000);
   $('calc-cushion-num').value = Math.round(cushion);
   const inst = activeInst(), ticks = stopTicksFor(inst), unitPts = appState.stopUnit === 'points';
@@ -3247,11 +3295,11 @@ function renderCalculator() {
   $('calc-presets').innerHTML = !isNasdaq ? '' : [['Asia Slow', 12], ['NY Base', 20], ['NY Open', 30], ['High Vol', 45]]
     .map(p => `<button type="button" class="btn btn-sm" onclick="applyStopPreset(${p[1] * 4})">${p[0]} (${stopText(inst, p[1] * 4)})</button>`).join('');
 
-  let rawBudget = blocked ? 0 : Math.floor(cushion / appState.kFactor);
+  let rawBudget = blocked ? 0 : Math.floor(cushion / kCalc);
   if (budgetCap !== null) rawBudget = Math.min(rawBudget, Math.floor(budgetCap));
   const carryCushion = blocked ? 0 : cushion;
   const prim = E.sizeInstrument(inst, rawBudget, ticks, maxContracts);
-  const carry = E.carryInstrument(inst, carryCushion, appState.kFactor, ticks, minDayProfit, maxContracts, appState.targetR);
+  const carry = E.carryInstrument(inst, carryCushion, kCalc, ticks, minDayProfit, maxContracts, appState.targetR);
   const n1 = isCarry ? carry.contracts : prim.contracts;
   const risk1 = Math.round(n1 * prim.cost * 100) / 100;
 
@@ -3262,7 +3310,7 @@ function renderCalculator() {
   let pSize = null, pCarry = null, split = null, mini = null, micro = null;
   if (pair) {
     pSize = E.sizeInstrument(pair, rawBudget, pairTicks, maxContracts);
-    pCarry = E.carryInstrument(pair, carryCushion, appState.kFactor, pairTicks, minDayProfit, maxContracts, appState.targetR);
+    pCarry = E.carryInstrument(pair, carryCushion, kCalc, pairTicks, minDayProfit, maxContracts, appState.targetR);
     mini = inst.cls === 'mini' ? inst : pair; micro = inst.cls === 'mini' ? pair : inst;
     const miniTicks = mini === inst ? ticks : pairTicks, microTicks = micro === inst ? ticks : pairTicks;
     split = E.splitSize(mini, micro, rawBudget, miniTicks, microTicks, maxContracts);
@@ -3278,7 +3326,7 @@ function renderCalculator() {
   const microCarry = !pair ? carry : (micro === inst ? carry : pCarry);
   const budget = isCarry ? microCarry.risk : rawBudget;
   $('calc-out-budget').textContent = `${moneyC(budget)}`;
-  $('calc-out-budget-sub').textContent = `${isCarry ? 'Carry' : 'k = ' + appState.kFactor} · ${cushion > 0 ? (budget / cushion * 100).toFixed(1) : '0.0'}% of cushion${budgetCap !== null && !isCarry ? ' · within daily limit' : ''}`;
+  $('calc-out-budget-sub').textContent = `${isCarry ? 'Carry' : 'k = ' + kCalc} · ${STAGE_LABELS[stageFromAccount || appState.calcStage]} · ${cushion > 0 ? (budget / cushion * 100).toFixed(1) : '0.0'}% of cushion${budgetCap !== null && !isCarry ? ' · within daily limit' : ''}`;
   let splitRisk = 0;
   if (!pair) { $('calc-out-hybrid').textContent = '—'; $('calc-out-hybrid-sub').textContent = `${label} · before commissions`; }
   else {
@@ -3313,15 +3361,15 @@ function renderCalculator() {
   else if (!isCarry && anyCapped) note.innerHTML = `<div class="inline-notice notice-amber">Size reduced to the plan's contract limit; the full risk budget cannot be used at this stop.${esc(limitText)}</div>`;
   else note.innerHTML = `<div class="inline-notice notice-cyan">${isCarry ? `Carry Mode: at most ${E.METHOD.CARRY_MAX_MICROS} micros (method).` : `Attack Mode: the method's day stop is target hit or 50% of cushion (${money(cushion * 0.5)}) spent.`}${esc(limitText)}</div>`;
 
-  renderInstruments(rawBudget, carryCushion, isCarry, minDayProfit, maxContracts);
+  renderInstruments(rawBudget, carryCushion, isCarry, minDayProfit, maxContracts, kCalc);
 }
 
 /* Every instrument the person trades, each sized at its own saved stop, plus the picker. */
-function renderInstruments(rawBudget, carryCushion, isCarry, minDayProfit, maxContracts) {
+function renderInstruments(rawBudget, carryCushion, isCarry, minDayProfit, maxContracts, kCalc) {
   const active = activeInst();
   $('inst-sizes').innerHTML = myInstruments().map(i => {
     const t = stopTicksFor(i);
-    const a = E.sizeInstrument(i, rawBudget, t, maxContracts), c = E.carryInstrument(i, carryCushion, appState.kFactor, t, minDayProfit, maxContracts, appState.targetR);
+    const a = E.sizeInstrument(i, rawBudget, t, maxContracts), c = E.carryInstrument(i, carryCushion, kCalc, t, minDayProfit, maxContracts, appState.targetR);
     const n = isCarry ? c.contracts : a.contracts;
     const size = isCarry && !c.available ? 'micros only on carry days' : `${n} contract${n === 1 ? '' : 's'} · ${moneyC(n * a.cost)} at risk${!isCarry && a.capped ? ' · at plan limit' : ''}`;
     return `<button type="button" class="inst-row ${i === active ? 'is-active' : ''}" aria-pressed="${i === active}" title="Use ${esc(i.symbol)} in the calculator" onclick="onCalcInstrumentChange('${esc(i.symbol)}')">
@@ -3435,7 +3483,9 @@ function commit() { renderAll(); persistState(); }
 function parsed(val) { const n = Number(val); return val !== '' && val !== null && isFinite(n) ? n : null; }
 function usable(id) { const a = acctById(id); if (!a) return null; const c = ctx(a); return c.m ? c : null; }
 
-function setKFactor(k) { appState.kFactor = clamp(Math.round(Number(k)) || 12, 3, 12); commit(); }
+function setStageK(stage, v) { if (!E.K_STAGES.includes(stage)) return; appState.kByStage[stage] = E.cleanK(v, kOf(stage)); appState.kFactor = appState.kByStage.chased; commit(); }
+function useSuggestedK() { appState.kByStage = Object.assign({}, E.SUGGESTED_K); appState.kFactor = appState.kByStage.chased; commit(); }
+function onCalcStageChange(v) { appState.calcStage = E.K_STAGES.includes(v) ? v : 'chased'; renderCalculator(); persistState(); }
 
 function addAccount() {
   const entry = planEntry($('add-plan').value);
@@ -3567,7 +3617,7 @@ function setActiveDayCount(id, n) { const a = acctById(id); if (a) a.activeDays 
 function recordPayout(id) {
   const c = usable(id);
   if (!c) return;
-  const r = E.applyPayout(c.acct, c.plan, appState.kFactor);
+  const r = E.applyPayout(c.acct, c.plan, c.k);
   if (!r) return;
   appState.cumulativeGross += r.gross; appState.cumulativePayouts += r.net;
   logEvent('payout', c.acct.name, r.net, `Payout ${r.cycle}: ${money(r.gross)} gross × ${Math.round(c.plan.funded.payout.split * 100)}% split (${r.atTarget ? 'at method target' : 'before method target'})`);
@@ -3707,12 +3757,12 @@ function csvCell(v) {
   return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function buildCsv() {
-  const head = ['Account', 'Firm', 'Plan', 'Size', 'Stage', 'Balance', 'LastClose', 'Peak', 'LossLine', 'Regime', 'Cushion', `RiskPerTrade_k${appState.kFactor}`, 'QualifyingDays', 'Payouts', 'Sessions', 'Status', 'RulesFetched', 'RulesConfirmed'];
+  const head = ['Account', 'Firm', 'Plan', 'Size', 'Stage', 'Balance', 'LastClose', 'Peak', 'LossLine', 'Regime', 'Cushion', 'K', 'RiskPerTrade', 'QualifyingDays', 'Payouts', 'Sessions', 'Status', 'RulesFetched', 'RulesConfirmed'];
   const rows = appState.accounts.map(a => {
     const c = ctx(a);
-    if (!c.m) return [a.name, '', a.planId, '', '', a.balance, a.lastClose, a.peak, '', 'Rules unavailable', '', '', a.activeDays, a.payoutCount, a.sessions, 'Rules unavailable', '', 'no'];
+    if (!c.m) return [a.name, '', a.planId, '', '', a.balance, a.lastClose, a.peak, '', 'Rules unavailable', '', '', '', a.activeDays, a.payoutCount, a.sessions, 'Rules unavailable', '', 'no'];
     const m = c.m, regime = m.isBlown ? 'Blown' : (m.isStatic ? 'Static' : (m.isLocked ? 'Locked' : 'Trailing'));
-    return [a.name, c.plan.firm, c.plan.plan, c.plan.size, m.phase, a.balance, a.lastClose, a.peak, m.lossLine, regime, m.cushion, m.riskPerTrade, a.activeDays, a.payoutCount, a.sessions, m.eligibilityLabel, c.plan.fetchedAt, c.status.confirmed ? 'yes' : 'no'];
+    return [a.name, c.plan.firm, c.plan.plan, c.plan.size, m.phase, a.balance, a.lastClose, a.peak, m.lossLine, regime, m.cushion, c.k, m.riskPerTrade, a.activeDays, a.payoutCount, a.sessions, m.eligibilityLabel, c.plan.fetchedAt, c.status.confirmed ? 'yes' : 'no'];
   });
   return [head, ...rows].map(r => r.map(csvCell).join(',')).join('\n');
 }
@@ -3755,7 +3805,7 @@ function cleanImportedState(raw) {
       targetOverride: typeof a.targetOverride === 'number' && isFinite(a.targetOverride) ? a.targetOverride : null
     });
   }
-  out.kFactor = raw.kFactor;
+  out.kFactor = raw.kFactor; out.kByStage = raw.kByStage; out.calcStage = raw.calcStage;
   out.customInstruments = raw.customInstruments; out.instruments = raw.instruments; out.calcInstrument = raw.calcInstrument;
   out.stops = raw.stops; out.stopUnit = raw.stopUnit; out.targetR = raw.targetR;
   if (typeof raw.calcStopPoints === 'number') out.calcStopPoints = raw.calcStopPoints;
