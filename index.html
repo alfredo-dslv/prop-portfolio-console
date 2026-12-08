@@ -1062,6 +1062,9 @@
     }
 
     /* additions */
+    .acct-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+    .acct-filter-row .segmented { flex-wrap: wrap; }
+    .seg-btn .seg-count { opacity: 0.65; margin-left: 4px; }
     .r-row { align-items: center; gap: 12px; }
     .r-custom { display: inline-flex; align-items: center; gap: 6px; }
     .r-custom input { width: 72px; }
@@ -1347,6 +1350,11 @@
           </p>
         </div>
         <div class="data-label" id="table-k-readout"></div>
+      </div>
+      <div class="acct-filter-row">
+        <span class="data-label" id="acct-filter-label">Show</span>
+        <div class="segmented" role="group" aria-labelledby="acct-filter-label" id="acct-filters"></div>
+        <span class="acct-sub" id="acct-filter-note"></span>
       </div>
 
       <div class="table-scroll">
@@ -2422,6 +2430,19 @@ window.PROP_RULES_EMBEDDED = {
   /* The end-of-day close: ratchets the peak, counts a qualifying day and a session. Once per session. */
   /* A calendar date as YYYY-MM-DD, or null. The engine never reads the clock: the page passes the date. */
   function cleanDate(d) { return typeof d === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d) ? d : null; }
+  /* ---------- ledger filter ----------
+     m is an account's metrics, or null when its rules cannot be used. Blown means the live balance is at or
+     below the loss line. Active is everything that is not blown; an account with unusable rules has no
+     known state and is listed under All only. */
+  var ACCOUNT_FILTERS = ['all', 'active', 'eval', 'funded', 'blown'];
+  function accountGroup(m) { return !m ? 'unknown' : (m.isBlown ? 'blown' : (m.phase === 'eval' ? 'eval' : 'funded')); }
+  function filterMatches(filter, m) {
+    var g = accountGroup(m);
+    if (filter === 'active') return g === 'eval' || g === 'funded';
+    if (filter === 'eval' || filter === 'funded' || filter === 'blown') return g === filter;
+    return true;
+  }
+
   /* ---------- calendar ----------
      Trading dates are YYYY-MM-DD strings and all arithmetic on them is done in UTC, so no local time zone leaks in.
      A futures session for trading date D runs from 6:00 pm New York on the previous calendar day to 5:00 pm on D.
@@ -2629,6 +2650,7 @@ window.PROP_RULES_EMBEDDED = {
     carrySize: carrySize, attackSize: attackSize,
     INSTRUMENTS: INSTRUMENTS, DEFAULT_STOP_TICKS: DEFAULT_STOP_TICKS, MAX_STOP_TICKS: MAX_STOP_TICKS, validInstrument: validInstrument,
     cleanR: cleanR, breakEvenRate: breakEvenRate, DEFAULT_TARGET_R: DEFAULT_TARGET_R, MIN_TARGET_R: MIN_TARGET_R, MAX_TARGET_R: MAX_TARGET_R, METHOD_R_MIN: METHOD_R_MIN, METHOD_R_MAX: METHOD_R_MAX,
+    ACCOUNT_FILTERS: ACCOUNT_FILTERS, accountGroup: accountGroup, filterMatches: filterMatches,
     cleanDate: cleanDate, addDays: addDays, dayOfWeek: dayOfWeek, isTradingDate: isTradingDate, nextTradingDate: nextTradingDate, prevTradingDate: prevTradingDate,
     addTradingDays: addTradingDays, tradingDaysBetween: tradingDaysBetween, nyParts: nyParts, tradingClock: tradingClock, settledThrough: settledThrough, closeStatus: closeStatus,
     cleanTicks: cleanTicks, ticksFromPoints: ticksFromPoints, pointsFromTicks: pointsFromTicks, stopCost: stopCost,
@@ -2913,14 +2935,27 @@ function rulesChip(c) {
   return `<span class="status-chip chip-amber">${c.status.everConfirmed ? 'Rules changed' : 'Rules unconfirmed'}</span>`;
 }
 
+/* Which accounts the ledger lists. A view only: not saved, back to All on reload, and it changes nothing else on the page. */
+let accountFilter = 'all';
+const FILTER_LABELS = { all: 'All', active: 'Active', eval: 'Evaluation', funded: 'Funded', blown: 'Blown' };
+const FILTER_HINTS = { all: 'Every account', active: 'Evaluation and funded accounts that are not blown', eval: 'Evaluations that are not blown', funded: 'Funded accounts that are not blown', blown: 'Accounts whose balance is at or below the loss line' };
+function setAccountFilter(f) { accountFilter = E.ACCOUNT_FILTERS.includes(f) ? f : 'all'; renderAccountsTable(); }
 function renderAccountsTable() {
   const tbody = $('accounts-tbody');
+  const ms = appState.accounts.map(a => ctx(a).m), unknown = ms.filter(m => !m).length;
+  $('acct-filters').innerHTML = E.ACCOUNT_FILTERS.map(f => `<button type="button" class="seg-btn" aria-pressed="${f === accountFilter}" title="${FILTER_HINTS[f]}" onclick="setAccountFilter('${f}')">${FILTER_LABELS[f]}<span class="seg-count">${ms.filter(m => E.filterMatches(f, m)).length}</span></button>`).join('');
+  const shown = appState.accounts.filter((a, i) => E.filterMatches(accountFilter, ms[i]));
+  $('acct-filter-note').textContent = accountFilter === 'all' ? '' : `Showing ${shown.length} of ${appState.accounts.length}. The tracker, rotation and totals still cover every account.${unknown ? ` ${unknown} account${unknown === 1 ? '' : 's'} with unusable rules ${unknown === 1 ? 'is' : 'are'} listed under All only.` : ''}`;
   if (appState.accounts.length === 0) {
     tbody.innerHTML = `<tr><td colspan="8"><div class="well acct-sub">No accounts yet. Add your first account or challenge below.</div></td></tr>`;
     return;
   }
+  if (shown.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8"><div class="well acct-sub">No ${FILTER_LABELS[accountFilter].toLowerCase()} accounts. <button type="button" class="btn btn-sm" onclick="setAccountFilter('all')">Show all</button></div></td></tr>`;
+    return;
+  }
   const day = WEEKDAYS[activeDay()], clock = tradingNow();
-  tbody.innerHTML = appState.accounts.map(acct => {
+  tbody.innerHTML = shown.map(acct => {
     const c = ctx(acct), id = acct.id, isAttack = id === todayAttackId();
     const removeBtn = `<button type="button" class="btn btn-sm" data-armed="false" onclick="removeAccount('${id}', this)">Remove</button>`;
     const entry = c.entry;
