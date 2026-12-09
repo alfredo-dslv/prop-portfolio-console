@@ -1069,6 +1069,28 @@
     .acct-filter-row .segmented { flex-wrap: wrap; }
     .seg-btn .seg-count { opacity: 0.65; margin-left: 4px; }
     .r-row { align-items: center; gap: 12px; }
+    .help-label { margin: 18px 0 8px; display: block; }
+    .help-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+    .help-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+    .help-step, .help-card { display: block; text-align: left; font: inherit; color: var(--on-surface-variant); background: var(--background); border: var(--hairline); border-radius: var(--rounded); padding: 12px; cursor: pointer; font-size: 0.8rem; line-height: 1.45; }
+    .help-step:hover, .help-card:hover { border-color: var(--primary); }
+    .help-step b, .help-card b { display: block; color: var(--on-surface); font-size: 0.9rem; font-weight: 600; margin: 6px 0 2px; }
+    .help-card b { margin-top: 0; }
+    .help-num { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--cyan-tint); border: 1px solid var(--cyan-border); color: var(--primary); font-family: var(--font-label); font-size: 0.8rem; }
+    .hsvg { display: block; width: 100%; max-width: 720px; height: auto; }
+    .hsvg text { fill: var(--on-surface-variant); font-family: var(--font-label); font-size: 11px; }
+    .hsvg text.hs-strong { fill: var(--on-surface); }
+    .help-words { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; align-items: start; }
+    .help-words details { background: var(--background); border: var(--hairline); border-radius: var(--rounded); padding: 8px 12px; }
+    .help-words summary { cursor: pointer; color: var(--on-surface); font-weight: 600; font-size: 0.9rem; }
+    .help-def .hsvg { max-width: 260px; margin: 10px 0 6px; }
+    .help-def p { margin: 0 0 4px; font-size: 0.8rem; line-height: 1.5; color: var(--on-surface-variant); }
+    .help-foot { margin-top: 14px; white-space: normal; }
+    .sec-chip[data-sec="help"] { border-color: var(--cyan-border); color: var(--primary); }
+    .day-limits-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 14px 0 6px; flex-wrap: wrap; }
+    .day-bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); margin-top: 6px; overflow: hidden; }
+    .day-bar > div { height: 5px; }
+    #calc-day-limits .inline-notice { margin-top: 8px; }
     .r-custom { display: inline-flex; align-items: center; gap: 6px; }
     .r-custom input { width: 72px; }
     .close-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
@@ -1528,6 +1550,7 @@
           </div>
         </div>
         <div class="calc-targets" id="calc-targets"></div>
+        <div id="calc-day-limits"></div>
         <div id="calc-notice"></div>
         <div class="well inst-box">
           <div class="data-label">Your Instruments · each at its own stop</div>
@@ -1607,6 +1630,85 @@
         </div>
         <div class="ledger-list" id="ledger-list"></div>
       </article>
+    </section>
+
+    <section class="panel help-panel" aria-label="Help">
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title">Help</h2>
+          <p class="subhead">How to use this page in a trading day, what its numbers mean and where each thing is. The figures below are an example, not your accounts.</p>
+        </div>
+      </div>
+
+      <div class="data-label help-label">Your day in four steps</div>
+      <div class="help-steps">
+        <button type="button" class="help-step" onclick="goToSection('rotation')"><span class="help-num">1</span><b>See today's role</b><span>Rotation shows which account attacks today. Every other account carries.</span></button>
+        <button type="button" class="help-step" onclick="goToSection('calc')"><span class="help-num">2</span><b>Size the trade</b><span>In the Calculator pick the account, set your chart stop and read the number of contracts.</span></button>
+        <button type="button" class="help-step" onclick="goToSection('calc')"><span class="help-num">3</span><b>Respect the day</b><span>Day Limits, under the Calculator results: stop at your day target, the day stop or the firm's daily limit.</span></button>
+        <button type="button" class="help-step" onclick="goToSection('accounts')"><span class="help-num">4</span><b>Close the day</b><span>After 5:00 pm New York, type each account's final balance in the ledger and press Close Day.</span></button>
+      </div>
+
+      <div class="data-label help-label">How the numbers fit · example with k = 3</div>
+      <svg class="hsvg" viewBox="0 0 640 150" role="img" aria-labelledby="help-fit-t help-fit-d">
+        <title id="help-fit-t">Loss line, balance, cushion, one trade and the day stop</title>
+        <desc id="help-fit-d">The balance is 50,000 and the loss line 48,500, so the cushion is 1,500. With k = 3 one trade risks 500. The day stop is half the cushion, 750.</desc>
+        <rect x="40" y="56" width="180" height="34" rx="4" fill="var(--error)" opacity="0.22"/>
+        <rect x="220" y="56" width="360" height="34" rx="4" fill="var(--tertiary)" opacity="0.22"/>
+        <rect x="460" y="56" width="120" height="34" rx="4" fill="var(--tertiary)" opacity="0.45"/>
+        <line x1="340" y1="56" x2="340" y2="90" stroke="var(--outline)" stroke-dasharray="3 3"/>
+        <line x1="460" y1="56" x2="460" y2="90" stroke="var(--outline)" stroke-dasharray="3 3"/>
+        <line x1="220" y1="44" x2="220" y2="102" stroke="var(--error)" stroke-width="2"/>
+        <line x1="580" y1="44" x2="580" y2="102" stroke="var(--on-surface)" stroke-width="2"/>
+        <line x1="400" y1="94" x2="400" y2="112" stroke="var(--data-3)" stroke-width="2"/>
+        <text x="220" y="36" text-anchor="middle" class="hs-strong">Loss line 48,500</text>
+        <text x="580" y="36" text-anchor="middle" class="hs-strong">Balance 50,000</text>
+        <text x="130" y="77" text-anchor="middle">Account blown</text>
+        <text x="340" y="77" text-anchor="middle" class="hs-strong">Cushion 1,500</text>
+        <text x="520" y="77" text-anchor="middle" class="hs-strong">1 trade: 500</text>
+        <text x="400" y="128" text-anchor="middle">Day stop: half the cushion, 750</text>
+        <text x="520" y="108" text-anchor="middle">cushion ÷ k</text>
+      </svg>
+
+      <div class="data-label help-label">Find it on the page</div>
+      <div class="help-map">
+        <button type="button" class="help-card" onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"><b>Top of the page</b><span>k for each stage, Close Session (All), Back Up, Restore, sign in to sync</span></button>
+        <button type="button" class="help-card" onclick="goToSection('accounts')"><b>Accounts</b><span>Add accounts; balance, loss line and cushion; Size, Close Day and Recorded state</span></button>
+        <button type="button" class="help-card" onclick="goToSection('tracker')"><b>Tracker</b><span>Each account against its loss line, lock and payout target</span></button>
+        <button type="button" class="help-card" onclick="goToSection('rotation')"><b>Rotation</b><span>Which account attacks on which weekday</span></button>
+        <button type="button" class="help-card" onclick="goToSection('calc')"><b>Calculator</b><span>Contracts for your stop, the R target and the day limits</span></button>
+        <button type="button" class="help-card" onclick="goToSection('rules')"><b>Firm Rules</b><span>Each plan's rules, the date they were fetched and their sources</span></button>
+        <button type="button" class="help-card" onclick="goToSection('settings')"><b>Settings</b><span>Pass rate, payout deadline, and what the page does and does not model</span></button>
+        <button type="button" class="help-card" onclick="goToSection('log')"><b>Cashflow Log</b><span>Fees, payouts, replacements and evaluations passed or failed, with the fee total</span></button>
+      </div>
+
+      <div class="data-label help-label">Words used here</div>
+      <div class="help-words">
+        <details><summary>Cushion</summary><div class="help-def">
+          <svg class="hsvg" viewBox="0 0 260 56" role="img" aria-label="The cushion is the gap between the loss line and the balance"><rect x="60" y="20" width="150" height="16" rx="3" fill="var(--tertiary)" opacity="0.4"/><line x1="60" y1="12" x2="60" y2="44" stroke="var(--error)" stroke-width="2"/><line x1="210" y1="12" x2="210" y2="44" stroke="var(--on-surface)" stroke-width="2"/><text x="60" y="54" text-anchor="middle">loss line</text><text x="210" y="54" text-anchor="middle">balance</text><text x="135" y="14" text-anchor="middle" class="hs-strong">cushion</text></svg>
+          <p>Balance minus loss line: the money you can lose before the account is gone. Every size on this page starts from it.</p></div></details>
+        <details><summary>Loss line</summary><div class="help-def">
+          <svg class="hsvg" viewBox="0 0 260 56" role="img" aria-label="The balance must stay above the loss line"><polyline points="20,30 60,22 100,28 140,14 180,24 240,18" fill="none" stroke="var(--primary)" stroke-width="2"/><line x1="20" y1="44" x2="240" y2="44" stroke="var(--error)" stroke-width="2"/><text x="240" y="54" text-anchor="end">loss line</text><text x="20" y="12">balance</text></svg>
+          <p>The balance at which the firm closes the account. Depending on the plan it never moves, follows your best close, or locks once it reaches a set level.</p></div></details>
+        <details><summary>Peak close</summary><div class="help-def">
+          <svg class="hsvg" viewBox="0 0 260 56" role="img" aria-label="The loss line steps up with each new highest close and never steps down"><polyline points="20,34 70,26 120,16 170,24 220,20" fill="none" stroke="var(--primary)" stroke-width="2"/><circle cx="120" cy="16" r="4" fill="var(--data-3)"/><polyline points="20,53 70,53 70,46 120,46 120,38 240,38" fill="none" stroke="var(--error)" stroke-width="2"/><text x="128" y="12">peak close</text></svg>
+          <p>The highest end-of-day balance the account has reached. A trailing loss line sits a fixed amount below it, so it steps up with each new peak and never steps down.</p></div></details>
+        <details><summary>k</summary><div class="help-def">
+          <svg class="hsvg" viewBox="0 0 260 56" role="img" aria-label="k splits the cushion into equal parts; one part is the risk of one trade"><rect x="20" y="6" width="72" height="14" rx="2" fill="var(--tertiary)" opacity="0.6"/><rect x="94" y="6" width="72" height="14" rx="2" fill="var(--tertiary)" opacity="0.25"/><rect x="168" y="6" width="72" height="14" rx="2" fill="var(--tertiary)" opacity="0.25"/><text x="246" y="17">3</text><rect x="20" y="32" width="16.5" height="14" rx="2" fill="var(--tertiary)" opacity="0.6"/><rect x="38.5" y="32" width="201.5" height="14" rx="2" fill="var(--tertiary)" opacity="0.25"/><text x="246" y="43">12</text></svg>
+          <p>The number of full losses in a row the cushion can take. Risk per trade is cushion ÷ k: k = 3 risks a third on each trade, k = 12 a twelfth. Set one k for each stage at the top of the page.</p></div></details>
+        <details><summary>R</summary><div class="help-def">
+          <svg class="hsvg" viewBox="0 0 260 56" role="img" aria-label="The stop is 1R below the entry; the target is R times that distance above it"><line x1="40" y1="32" x2="150" y2="32" stroke="var(--on-surface)" stroke-width="2"/><line x1="40" y1="50" x2="150" y2="50" stroke="var(--error)" stroke-width="2"/><line x1="40" y1="5" x2="150" y2="5" stroke="var(--tertiary)" stroke-width="2"/><text x="158" y="36">entry</text><text x="158" y="54">stop · −1R</text><text x="158" y="9">target · +1.5R</text></svg>
+          <p>One R is what you lose if the stop is hit. A target of 1.5R wins one and a half times that. The break-even hit rate is 1 ÷ (1 + R).</p></div></details>
+        <details><summary>Attack and carry days</summary><div class="help-def">
+          <svg class="hsvg" viewBox="0 0 260 56" role="img" aria-label="Two accounts take turns: each weekday one attacks and the other carries"><text x="20" y="10">Mon</text><text x="64" y="10">Tue</text><text x="108" y="10">Wed</text><text x="152" y="10">Thu</text><text x="196" y="10">Fri</text><g fill="var(--primary)"><rect x="20" y="16" width="38" height="14" rx="2"/><rect x="108" y="16" width="38" height="14" rx="2"/><rect x="196" y="16" width="38" height="14" rx="2"/><rect x="64" y="36" width="38" height="14" rx="2"/><rect x="152" y="36" width="38" height="14" rx="2"/></g><g fill="var(--outline-variant)"><rect x="64" y="16" width="38" height="14" rx="2"/><rect x="152" y="16" width="38" height="14" rx="2"/><rect x="20" y="36" width="38" height="14" rx="2"/><rect x="108" y="36" width="38" height="14" rx="2"/><rect x="196" y="36" width="38" height="14" rx="2"/></g></svg>
+          <p>On its attack day an account trades at full size, cushion ÷ k. On a carry day it takes one or two small micro trades, only to stay active. One account attacks per day, so a bad session hits one cushion.</p></div></details>
+        <details><summary>Stage</summary><div class="help-def">
+          <svg class="hsvg" viewBox="0 0 260 56" role="img" aria-label="An account moves from evaluation to funded chasing to funded locked"><rect x="4" y="18" width="72" height="22" rx="4" fill="none" stroke="var(--outline)"/><rect x="94" y="18" width="72" height="22" rx="4" fill="none" stroke="var(--outline)"/><rect x="184" y="18" width="72" height="22" rx="4" fill="none" stroke="var(--outline)"/><text x="40" y="33" text-anchor="middle">Evaluation</text><text x="130" y="33" text-anchor="middle">Chasing</text><text x="220" y="33" text-anchor="middle">Locked</text><text x="85" y="33" text-anchor="middle">→</text><text x="175" y="33" text-anchor="middle">→</text></svg>
+          <p>Evaluation, then funded with a loss line that still follows the balance (chasing), then funded with a line that has locked or never moves. The page reads the stage from the account and uses that stage's k.</p></div></details>
+        <details><summary>Blown</summary><div class="help-def">
+          <svg class="hsvg" viewBox="0 0 260 56" role="img" aria-label="A balance at or below the loss line means the account is blown"><rect x="20" y="20" width="110" height="16" rx="3" fill="var(--error)" opacity="0.25"/><line x1="130" y1="12" x2="130" y2="44" stroke="var(--error)" stroke-width="2"/><circle cx="96" cy="28" r="5" fill="var(--error)"/><text x="130" y="54" text-anchor="middle">loss line</text><text x="96" y="14" text-anchor="middle">balance</text></svg>
+          <p>The balance is at or below the loss line, so the firm has closed the account. Its size is zero, and the page asks you to give its attack days to another account.</p></div></details>
+      </div>
+      <p class="acct-sub help-foot">Sizing, rotation, day limits and payout targets come from the trading method. Drawdowns, daily limits and payout rules come from each firm's plan. The firm's own dashboard is final.</p>
     </section>
   </main>
 
@@ -2334,6 +2436,24 @@ window.PROP_RULES_EMBEDDED = {
     return amount;
   }
 
+  /* Method day stop for an attack day: half the cushion the day opened with.
+     The opening cushion is the last close minus the loss line (the line of an
+     intraday-trailing plan can move during the day, so there it is approximate).
+     m is metrics(acct, ...). risk is the risk of the next full-size trade. */
+  function dayStop(acct, m, risk) {
+    var open = Math.max(0, acct.lastClose - m.lossLine);
+    var stop = Math.floor(open * METHOD.ATTACK_DAY_STOP_FRACTION);
+    var lost = Math.max(0, acct.lastClose - acct.balance);
+    var left = Math.max(0, stop - lost);
+    var r = (typeof risk === 'number' && risk > 0) ? risk : 0;
+    return {
+      openCushion: open, stop: stop, lost: lost, left: left,
+      hit: stop > 0 && lost >= stop,
+      lossesLeft: r > 0 ? Math.floor(left / r) : 0,
+      nextPasses: r > 0 && r > left
+    };
+  }
+
   /* ---------- everything the page shows for one account ---------- */
   function metrics(acct, plan, kFactor, deadlineSessions) {
     var R = rulesFor(plan, acct);
@@ -2674,7 +2794,7 @@ window.PROP_RULES_EMBEDDED = {
     carrySize: carrySize, attackSize: attackSize,
     INSTRUMENTS: INSTRUMENTS, DEFAULT_STOP_TICKS: DEFAULT_STOP_TICKS, MAX_STOP_TICKS: MAX_STOP_TICKS, validInstrument: validInstrument,
     cleanR: cleanR, breakEvenRate: breakEvenRate, DEFAULT_TARGET_R: DEFAULT_TARGET_R, MIN_TARGET_R: MIN_TARGET_R, MAX_TARGET_R: MAX_TARGET_R, METHOD_R_MIN: METHOD_R_MIN, METHOD_R_MAX: METHOD_R_MAX,
-    K_MIN: K_MIN, K_MAX: K_MAX, K_STAGES: K_STAGES, SUGGESTED_K: SUGGESTED_K, cleanK: cleanK, cleanKByStage: cleanKByStage, stageOf: stageOf,
+    K_MIN: K_MIN, K_MAX: K_MAX, K_STAGES: K_STAGES, SUGGESTED_K: SUGGESTED_K, cleanK: cleanK, cleanKByStage: cleanKByStage, stageOf: stageOf, dayStop: dayStop,
     ACCOUNT_FILTERS: ACCOUNT_FILTERS, accountGroup: accountGroup, filterMatches: filterMatches,
     cleanDate: cleanDate, addDays: addDays, dayOfWeek: dayOfWeek, isTradingDate: isTradingDate, nextTradingDate: nextTradingDate, prevTradingDate: prevTradingDate,
     addTradingDays: addTradingDays, tradingDaysBetween: tradingDaysBetween, nyParts: nyParts, tradingClock: tradingClock, settledThrough: settledThrough, closeStatus: closeStatus,
@@ -2938,7 +3058,7 @@ function renderKPIs() {
   else if (c.m.isBlown) kpi('kpi-attack-cap', money(c.m.riskPerTrade), 'kpi-attack-today', 'Blown: reassign', `${c.acct.name} is blown: reassign today's attack.`, 'negative');
   else if (c.m.dllHit) kpi('kpi-attack-cap', money(c.m.riskPerTrade), 'kpi-attack-today', 'Daily limit reached', `${c.acct.name}: daily loss limit reached.`, 'negative');
   else kpi('kpi-attack-cap', money(c.m.riskPerTrade), 'kpi-attack-today', `${c.acct.name} · k = ${c.k}`,
-    `${day} attack risk per trade (cushion ÷ k) on ${c.acct.name}, k = ${c.k} (${STAGE_LABELS[c.stage]}). Method day stop at half the cushion: ${money(c.m.cushion * E.METHOD.ATTACK_DAY_STOP_FRACTION)}.`, 'cyan');
+    `${day} attack risk per trade (cushion ÷ k) on ${c.acct.name}, k = ${c.k} (${STAGE_LABELS[c.stage]}). Method day stop at half the opening cushion: ${money(E.dayStop(c.acct, c.m).stop)}.`, 'cyan');
 }
 
 function regimeChip(m) {
@@ -3254,12 +3374,12 @@ function renderCalculator() {
 
   let cushion = appState.calcCustomCushion, isCarry = appState.calcMode === 'carry', label = 'Custom cushion';
   let maxContracts = null, minDayProfit = 0, budgetCap = null, blocked = '';
-  let kCalc = kOf(appState.calcStage), stageFromAccount = null;   /* a custom cushion has no account, so its stage is picked by hand */
+  let kCalc = kOf(appState.calcStage), stageFromAccount = null, calcCtx = null;   /* a custom cushion has no account, so its stage is picked by hand */
   if (appState.calcAccount !== 'custom') {
     const c = ctx(acctById(appState.calcAccount));
     if (!c.m) { blocked = `No size is shown because this account's rules cannot be used.`; cushion = 0; }
     else {
-      kCalc = c.k; stageFromAccount = c.stage;
+      kCalc = c.k; stageFromAccount = c.stage; calcCtx = c;
       cushion = c.m.cushion; maxContracts = c.m.maxContracts; minDayProfit = c.m.phase === 'funded' && c.m.minDays > 0 ? c.m.minDayProfit : 0;
       const isAttack = todayAttackId() === c.acct.id;
       if (appState.calcMode === 'auto') isCarry = !isAttack;
@@ -3350,6 +3470,8 @@ function renderCalculator() {
     + pill(`If Target Hit · ${rText()}`, `+${moneyC(Math.round(base * R * 100) / 100)}`, `${stopText(inst, targetTicks)} from entry · before commissions`, 'var(--tertiary)')
     + pill('Break-even Hit Rate', `${(E.breakEvenRate(R) * 100).toFixed(1)}%`, `1 ÷ (1 + R) at ${rText()}`, '');
 
+  renderDayLimits(calcCtx, cushion, rawBudget, isCarry, !!blocked, label);
+
   const note = $('calc-notice');
   const limitText = maxContracts ? ` ${maxContracts.tiered ? 'Limit at this account\'s current scaling level' : 'Plan limit'}: ${maxContracts.minis} minis or ${maxContracts.micros} micros.` : ' No contract limit is in the rules file for this plan.';
   const anyCapped = prim.capped || (split && split.capped);
@@ -3359,9 +3481,37 @@ function renderCalculator() {
   else if (!isCarry && prim.contracts === 0 && (!split || split.micros === 0)) note.innerHTML = `<div class="inline-notice notice-amber">Risk budget (${money(rawBudget)}) is below one ${esc(inst.symbol)} stop (${moneyC(prim.cost)}). No position fits at this stop.</div>`;
   else if (isCarry && minDayProfit > 0 && !carry.reachesMinimum) note.innerHTML = `<div class="inline-notice notice-amber">Carry size ${carry.contracts} ${esc(inst.symbol)} at a stop of ${stopText(inst, ticks)} makes ${moneyC(carry.bestCase)} at ${rText()}, below this plan's ${money(minDayProfit)} qualifying day.</div>`;
   else if (!isCarry && anyCapped) note.innerHTML = `<div class="inline-notice notice-amber">Size reduced to the plan's contract limit; the full risk budget cannot be used at this stop.${esc(limitText)}</div>`;
-  else note.innerHTML = `<div class="inline-notice notice-cyan">${isCarry ? `Carry Mode: at most ${E.METHOD.CARRY_MAX_MICROS} micros (method).` : `Attack Mode: the method's day stop is target hit or 50% of cushion (${money(cushion * 0.5)}) spent.`}${esc(limitText)}</div>`;
+  else note.innerHTML = `<div class="inline-notice notice-cyan">${isCarry ? `Carry Mode: at most ${E.METHOD.CARRY_MAX_MICROS} micros (method).` : `Attack Mode: stop for the day at the target or at the day stop shown above.`}${esc(limitText)}</div>`;
 
   renderInstruments(rawBudget, carryCushion, isCarry, minDayProfit, maxContracts, kCalc);
+}
+
+/* Limits for the whole day, under the per-trade results: the method's day stop (attack days),
+   how many full losses fit before it, and the firm's daily loss limit. c is null for a custom cushion. */
+function renderDayLimits(c, cushion, risk, isCarry, blocked, label) {
+  const box = $('calc-day-limits');
+  if (blocked || cushion <= 0) { box.innerHTML = ''; return; }
+  const pill = (l, v, sub, color) => `<div class="target-pill"><div class="data-label">${l}</div><div class="mono-num" style="${color ? `color:${color}; ` : ''}font-weight:600;">${v}</div><div class="acct-sub">${sub}</div></div>`;
+  const firm = !c ? pill('Daily Loss Limit · Firm', '—', 'Pick an account to see its plan limit', '')
+    : c.m.dllAmount === null ? pill('Daily Loss Limit · Firm', 'None', c.m.dllKind === 'none' || c.m.dllKind === 'fixed' ? 'No daily limit in this plan\'s rules' : `Plan limit is ${esc(c.m.dllKind)}: not modelled here`, '')
+    : pill('Daily Loss Limit · Firm', `${money(c.m.dllRoom)} left`, `of ${money(c.m.dllAmount)} · breaking it costs the account`, c.m.dllRoom < risk ? 'var(--warning)' : '');
+  const head = `<div class="day-limits-head"><span class="data-label">Day Limits</span><span class="acct-sub">${esc(label)}</span></div>`;
+  if (isCarry) {
+    box.innerHTML = head + `<div class="calc-targets">${pill('Carry Day · Method', '1 to 2 trades', `Micros only, at most ${E.METHOD.CARRY_MAX_MICROS}. Stop at the first profit that counts.`, '')}${firm}</div>`;
+    return;
+  }
+  const d = c ? E.dayStop(c.acct, c.m, risk) : E.dayStop({ lastClose: cushion, balance: cushion }, { lossLine: 0 }, risk);
+  const used = d.stop > 0 ? Math.min(100, Math.round(d.lost / d.stop * 100)) : 0;
+  const stopColor = d.hit ? 'var(--error)' : d.nextPasses ? 'var(--warning)' : '';
+  const bar = `<div class="day-bar"><div style="width:${used}%; background:${d.hit ? 'var(--error)' : 'var(--warning)'};"></div></div>`;
+  const stopSub = c ? `of ${money(d.stop)} · half the ${money(d.openCushion)} cushion at the last close${d.lost > 0 ? ` · ${money(d.lost)} lost today` : ''}` : `half the ${money(cushion)} cushion · losses are not tracked without an account`;
+  const msg = d.hit ? ['notice-error', `Day stop reached: ${money(d.lost)} lost today against a day stop of ${money(d.stop)}. The method says stop for today.`]
+    : d.nextPasses ? ['notice-amber', `The next full-size trade risks ${money(risk)}, more than the ${money(d.left)} left before the day stop.`]
+    : ['notice-cyan', `Stop for the day at the day target or when ${money(d.stop)} is lost, whichever comes first.`];
+  box.innerHTML = head + `<div class="calc-targets">`
+    + pill('Day Stop · Method', `${money(d.left)} left`, stopSub + bar, stopColor)
+    + pill('Full Losses Left At This Size', `${d.lossesLeft}`, risk > 0 ? `${money(risk)} a trade` : 'No size fits', stopColor)
+    + firm + `</div><div class="inline-notice ${msg[0]}">${msg[1]}</div>`;
 }
 
 /* Every instrument the person trades, each sized at its own saved stop, plus the picker. */
@@ -4048,7 +4198,7 @@ function fitAccountsTable() {
 const UI_KEY = 'prop-console-ui';
 const SECTION_DEFS = [
   ['accounts', 'Accounts', false], ['tracker', 'Tracker', false], ['rotation', 'Rotation', false], ['calc', 'Calculator', false],
-  ['rules', 'Firm Rules', true], ['settings', 'Settings', true], ['log', 'Cashflow Log', true]
+  ['rules', 'Firm Rules', true], ['settings', 'Settings', true], ['log', 'Cashflow Log', true], ['help', 'Help', true]
 ];
 const sectionEls = {};
 let collapsedState = {};
