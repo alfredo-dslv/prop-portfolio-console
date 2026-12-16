@@ -2145,6 +2145,7 @@ window.PROP_RULES_EMBEDDED = {
     "payout": {
      "split": 0.95,
      "profitShare": 0.5,
+     "profitBasis": "cycle",
      "buffer": 0,
      "min": 250,
      "caps": [
@@ -2166,7 +2167,7 @@ window.PROP_RULES_EMBEDDED = {
    },
    "notModelled": [
     "Interpretation: the loss limit locks at $50,100. The Flex page says this happens when the balance reaches the lock point; the loss-limit page says the limit trails until it reaches initial balance plus $100. The second reading is used: the line reaches $50,100 at a closing balance of $51,600.",
-    "Interpretation: 'up to 50% of your accumulated profit' is applied to total profit above the starting balance, and the $500 minimum profit to profit since the last withdrawal.",
+    "The 50% is applied to net profit since the last withdrawal (or since activation), as FundedNext support answered on 2026-12-15; profit left in the account from earlier cycles does not count. The page itself says only '50% of your accumulated profit per cycle'. The $500 minimum uses the same cycle profit.",
     "Price is not one figure: list price $141.99, $74.99 for the first two purchases, $84.99 from the third; a challenge reset is $82.99. Enter the fee you paid.",
     "Micro-scalping: if 40% or more of a cycle's profit comes from trades closed within 10 seconds, that profit is deducted (funded) or passing is put on hold (challenge). Not computed here.",
     "Contracts over the limit: profit from the excess contracts is deducted while losses count. The limit does not increase with profit.",
@@ -2285,6 +2286,7 @@ window.PROP_RULES_EMBEDDED = {
     else {
       if (!(isNum(p.split) && p.split > 0 && p.split <= 1)) errs.push('funded.payout.split: fraction between 0 and 1');
       if (!(isNum(p.profitShare) && p.profitShare > 0 && p.profitShare <= 1)) errs.push('funded.payout.profitShare: fraction between 0 and 1');
+      if (p.profitBasis !== undefined && p.profitBasis !== 'total' && p.profitBasis !== 'cycle') errs.push('funded.payout.profitBasis: "total" or "cycle", or leave out for total');
       if (!(isNum(p.buffer) && p.buffer >= 0)) errs.push('funded.payout.buffer: number >= 0');
       if (!(isNum(p.min) && p.min >= 0)) errs.push('funded.payout.min: number >= 0');
       if (!Array.isArray(p.caps) || p.caps.length === 0 || !p.caps.every(function (c) { return isNum(c) && c > 0; })) errs.push('funded.payout.caps: non-empty list of positive numbers');
@@ -2404,12 +2406,14 @@ window.PROP_RULES_EMBEDDED = {
   }
 
   /* Method-derived: the lowest balance where the full cap can be withdrawn while the
-     balance afterwards still sits at the lock trigger (or the buffer). Not a firm rule. */
-  function methodTarget(plan, payoutIndex) {
+     balance afterwards still sits at the lock trigger (or the buffer). Not a firm rule.
+     cycleStart matters only when the share is taken from the current cycle's profit. */
+  function methodTarget(plan, payoutIndex, cycleStart) {
     var f = plan.funded, p = f.payout, dd = f.drawdown;
     var cap = payoutCap(p, payoutIndex);
     var start = startBalance(plan, 'funded');
     var fullCap = start + p.buffer + cap / p.profitShare;
+    if (p.profitBasis === 'cycle' && isNum(cycleStart)) fullCap = Math.max(fullCap, cycleStart + cap / p.profitShare);
     var keepLevel = (dd.type !== 'static' && dd.lockAtPeak !== null && dd.lockAtPeak !== undefined) ? dd.lockAtPeak : start + p.buffer;
     return Math.ceil(Math.max(fullCap, keepLevel + cap));
   }
@@ -2501,6 +2505,7 @@ window.PROP_RULES_EMBEDDED = {
     var p = R.payout, dd = R.drawdown;
     var cap = payoutCap(p, acct.payoutCount);
     var base = acct.balance - R.start - p.buffer;
+    if (p.profitBasis === 'cycle') base = Math.min(base, m.cycleProfit);
     var avail = Math.min(cap, Math.floor(p.profitShare * Math.max(0, base)));
     var lineAfter = (dd.lockOnPayout && dd.lockedLine !== null && dd.lockedLine !== undefined) ? dd.lockedLine : L.line;
     var post = acct.balance - avail;
@@ -2521,7 +2526,7 @@ window.PROP_RULES_EMBEDDED = {
     m.postPayoutCushion = Math.max(0, post - lineAfter);
     m.consistencyRatio = cRatio;
     m.canWithdraw = !isBlown && underCap && m.unmet.length === 0;
-    m.derivedTarget = methodTarget(plan, acct.payoutCount);
+    m.derivedTarget = methodTarget(plan, acct.payoutCount, acct.cycleStart);
     m.target = isNum(acct.targetOverride) ? acct.targetOverride : m.derivedTarget;
     m.isOptimalReady = m.canWithdraw && acct.balance >= m.target;
     m.atCap = avail >= cap;
@@ -3549,7 +3554,7 @@ function ruleRows(plan) {
   rows.push(['Starting balance', `${money(E.startBalance(plan, 'funded'))} funded` + (plan.evaluation ? `, ${money(E.startBalance(plan, 'eval'))} evaluation` : ''), 'funded.drawdown']);
   rows.push(['Daily loss limit', f.dailyLossLimit.tiers ? `by scaling level (previous close): ${tierText(f.dailyLossLimit.tiers, t => money(t.amount))}` : f.dailyLossLimit.amount === null ? `${f.dailyLossLimit.kind}; no amount applied` : `${money(f.dailyLossLimit.amount)} (${f.dailyLossLimit.kind})` + (f.dailyLossLimit.scaleAfterLockPct ? `, then ${f.dailyLossLimit.scaleAfterLockPct}% of the highest end-of-day profit once past the lock` : ''), 'funded.dailyLossLimit']);
   rows.push(['Contract limit', f.maxContracts ? `${f.maxContracts.minis} minis or ${f.maxContracts.micros} micros` + (f.maxContracts.tiers ? `; by scaling level (previous close): ${tierText(f.maxContracts.tiers, t => t.minis + ' minis / ' + t.micros + ' micros')}` : '') : 'none in the rules file', 'funded.maxContracts']);
-  rows.push(['Payout amount', `${Math.round(p.profitShare * 100)}% of the balance above ${money(E.startBalance(plan, 'funded') + p.buffer)}, minimum ${money(p.min)}, cap ${p.caps.map(c => '$' + fmt(c)).join(' / ')}${p.caps.length > 1 ? ' by payout number' : ''}`, 'funded.payout']);
+  rows.push(['Payout amount', `${Math.round(p.profitShare * 100)}% of ${p.profitBasis === 'cycle' ? 'profit since the last payout' + (p.buffer > 0 ? ` (never below ${money(E.startBalance(plan, 'funded') + p.buffer)})` : '') : 'the balance above ' + money(E.startBalance(plan, 'funded') + p.buffer)}, minimum ${money(p.min)}, cap ${p.caps.map(c => '$' + fmt(c)).join(' / ')}${p.caps.length > 1 ? ' by payout number' : ''}`, 'funded.payout']);
   rows.push(['Payout conditions', [p.minDays > 0 ? `${p.minDays} days of at least ${money(p.minDayProfit)}` : 'no qualifying-day rule', p.minCycleProfit > 0 ? `profit since the last payout at least $${p.minCycleProfit}` : '', p.consistencyPct !== null ? `best day ${p.consistencyStrict ? 'under' : 'at most'} ${p.consistencyPct}% of cycle profit` : 'no consistency rule', p.maxPayouts !== null ? `maximum ${p.maxPayouts} payouts` : 'no payout limit'].filter(Boolean).join('; '), 'funded.payout']);
   rows.push(['Split to trader', `${Math.round(p.split * 100)}%`, 'funded.payout']);
   rows.push(['Evaluation', plan.evaluation ? `target ${money(plan.evaluation.target)}` + (plan.evaluation.consistencyPct ? `, best day at most ${plan.evaluation.consistencyPct}% of profit` : '') + (plan.evaluation.drawdown ? `; drawdown ${ddText(plan.evaluation.drawdown)}` : '; same drawdown as funded') + (plan.evaluation.maxContracts ? `; ${plan.evaluation.maxContracts.minis} minis or ${plan.evaluation.maxContracts.micros} micros` : '') : 'not in the rules file', 'evaluation']);

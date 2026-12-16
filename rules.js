@@ -429,6 +429,7 @@ window.PROP_RULES = {
     "payout": {
      "split": 0.95,
      "profitShare": 0.5,
+     "profitBasis": "cycle",
      "buffer": 0,
      "min": 250,
      "caps": [
@@ -450,7 +451,7 @@ window.PROP_RULES = {
    },
    "notModelled": [
     "Interpretation: the loss limit locks at $50,100. The Flex page says this happens when the balance reaches the lock point; the loss-limit page says the limit trails until it reaches initial balance plus $100. The second reading is used: the line reaches $50,100 at a closing balance of $51,600.",
-    "Interpretation: 'up to 50% of your accumulated profit' is applied to total profit above the starting balance, and the $500 minimum profit to profit since the last withdrawal.",
+    "The 50% is applied to net profit since the last withdrawal (or since activation), as FundedNext support answered on 2026-12-15; profit left in the account from earlier cycles does not count. The page itself says only '50% of your accumulated profit per cycle'. The $500 minimum uses the same cycle profit.",
     "Price is not one figure: list price $141.99, $74.99 for the first two purchases, $84.99 from the third; a challenge reset is $82.99. Enter the fee you paid.",
     "Micro-scalping: if 40% or more of a cycle's profit comes from trades closed within 10 seconds, that profit is deducted (funded) or passing is put on hold (challenge). Not computed here.",
     "Contracts over the limit: profit from the excess contracts is deducted while losses count. The limit does not increase with profit.",
