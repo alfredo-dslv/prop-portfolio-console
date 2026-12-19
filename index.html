@@ -2206,6 +2206,7 @@ window.PROP_RULES_EMBEDDED = {
     CARRY_MAX_MICROS: 5,
     CARRY_CHECK_R: 1.5,
     ATTACK_DAY_STOP_FRACTION: 0.5,
+    DAY_TARGET_RISK_MULTIPLE: 3,
     DEFAULT_DEADLINE_SESSIONS: 15,
     NQ_POINT_VALUE: 20,
     MNQ_POINT_VALUE: 2
@@ -2464,18 +2465,28 @@ window.PROP_RULES_EMBEDDED = {
      payout target), cut to the largest single day the plan's consistency rule allows.
      - evaluation: a day of at most pct% of the profit target never raises the profit needed;
      - funded with a consistency rule: at most pct% of the cycle profit the payout target implies.
+     On a funded account it is also capped at DAY_TARGET_RISK_MULTIPLE times the risk per trade at
+     the open (opening cushion / kFactor), but never below the plan's qualifying-day minimum.
+     Alfredo's choice, 2026-12-19; without a kFactor there is no such cap.
      m is metrics(acct, ...). Amounts are measured from the last close, like the day stop. */
-  function dayTarget(acct, plan, m) {
+  function dayTarget(acct, plan, m, kFactor) {
     var R = rulesFor(plan, acct), p = R.payout;
     var goal = m.target, distance = isNum(goal) ? goal - acct.lastClose : 0, cap = null;
     if (R.phase === 'eval') { if (R.evalConsistencyPct !== null) cap = R.evalTarget * R.evalConsistencyPct / 100; }
     else if (p && p.consistencyPct !== null) cap = Math.max(0, goal - acct.cycleStart) * p.consistencyPct / 100;
     var capped = cap !== null && cap < distance;
     var target = Math.max(0, Math.floor(capped ? cap : distance));
+    var limitedBy = capped ? 'consistency' : 'goal', riskAtOpen = null;
+    if (R.phase === 'funded' && isNum(kFactor) && kFactor > 0) {
+      riskAtOpen = Math.floor(Math.max(0, acct.lastClose - m.lossLine) / kFactor);
+      var riskCap = METHOD.DAY_TARGET_RISK_MULTIPLE * riskAtOpen, floorAt = p && p.minDays > 0 ? p.minDayProfit : 0, by = 'risk';
+      if (riskCap < floorAt) { riskCap = floorAt; by = 'floor'; }
+      if (riskCap < target) { target = riskCap; limitedBy = by; }
+    }
     var made = acct.balance - acct.lastClose;
     var qualifies = R.phase === 'funded' && p && p.minDays > 0 ? made >= p.minDayProfit : null;
     return {
-      goal: goal, distance: Math.max(0, distance), cap: cap, capped: capped, capPct: capped ? (R.phase === 'eval' ? R.evalConsistencyPct : p.consistencyPct) : null,
+      goal: goal, distance: Math.max(0, distance), cap: cap, capped: capped, limitedBy: limitedBy, riskAtOpen: riskAtOpen, riskMultiple: METHOD.DAY_TARGET_RISK_MULTIPLE, capPct: capped ? (R.phase === 'eval' ? R.evalConsistencyPct : p.consistencyPct) : null,
       target: target, stopAt: acct.lastClose + target, made: made, left: Math.max(0, target - made),
       atGoal: !(distance > 0), hit: target > 0 && made >= target,
       qualifies: qualifies, minDayProfit: qualifies === null ? 0 : p.minDayProfit
@@ -3534,7 +3545,7 @@ function renderDayLimits(c, cushion, risk, isCarry, blocked, label) {
     return;
   }
   const d = c ? E.dayStop(c.acct, c.m, risk) : E.dayStop({ lastClose: cushion, balance: cushion }, { lossLine: 0 }, risk);
-  const t = c ? E.dayTarget(c.acct, c.plan, c.m) : null;
+  const t = c ? E.dayTarget(c.acct, c.plan, c.m, c.k) : null;
   const used = d.stop > 0 ? Math.min(100, Math.round(d.lost / d.stop * 100)) : 0;
   const stopColor = d.hit ? 'var(--error)' : d.nextPasses ? 'var(--warning)' : '';
   const bar = `<div class="day-bar"><div style="width:${used}%; background:${d.hit ? 'var(--error)' : 'var(--warning)'};"></div></div>`;
@@ -3545,7 +3556,9 @@ function renderDayLimits(c, cushion, risk, isCarry, blocked, label) {
   let targetPill = pill('Day Target · Method', '—', 'Pick an account to see its target', ''), targetMsg = '';
   if (t) {
     const goalName = c.m.phase === 'eval' ? 'evaluation target' : 'payout target';
-    const why = t.capped ? `${money(t.distance)} to the ${goalName}, cut to the ${t.capPct}% best-day limit` : `to the ${money(t.goal)} ${goalName}`;
+    const why = t.limitedBy === 'risk' ? `${t.riskMultiple} × the ${money(t.riskAtOpen)} risk per trade at the open · ${money(t.distance)} to the ${goalName}`
+      : t.limitedBy === 'floor' ? `the qualifying-day minimum, since ${t.riskMultiple} × the ${money(t.riskAtOpen)} risk per trade is less · ${money(t.distance)} to the ${goalName}`
+      : t.capped ? `${money(t.distance)} to the ${goalName}, cut to the ${t.capPct}% best-day limit` : `to the ${money(t.goal)} ${goalName}`;
     const done = t.target > 0 ? Math.max(0, Math.min(100, Math.round(t.made / t.target * 100))) : 100;
     const tBar = `<div class="day-bar"><div style="width:${done}%; background:var(--tertiary);"></div></div>`;
     const q = t.qualifies === null ? '' : t.qualifies ? ` · today counts as a qualifying day` : ` · ${money(t.minDayProfit)} makes it a qualifying day`;
